@@ -1,0 +1,43 @@
+{
+  "name": "cde-bolso",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "lojas:osm": "node scripts/baixar-osm.ts && node scripts/montar-lojas.ts",
+    "lojas:coletar": "node scripts/coletar-lojas.ts && node scripts/montar-lojas.ts",
+    "lojas:montar": "node scripts/montar-lojas.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.2",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
+    "lucide": "^1.97.0",
+    "maplibre-gl": "^6.23.1",
+    "pmtiles": "^4.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "fake-indexeddb": "^6.2.9",
+    "node-html-parser": "^9.1.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,149 @@
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { addProtocol, Map as MapLibre, setWorkerUrl, type GeoJSONSource, type MapGeoJSONFeature } from 'maplibre-gl'
+import trabalhador from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import { PMTiles, Protocol } from 'pmtiles'
+import { useEffect, useRef, useState } from 'react'
+import { ir, irLoja, useDados, useMidia } from '../estado.tsx'
+import { db, type Loja } from '../lib/db.ts'
+import { AREA_MAPA, CENTRO_CDE, circulo, distanciaM, type Ponto } from '../lib/geo.ts'
+import { formatar } from '../lib/moeda.ts'
+import { FonteLocal } from '../lib/offline.ts'
+import { estilo, VAZIO } from './estilo.ts'
+import { porImagens } from './pinos.ts'
+
+setWorkerUrl(trabalhador)
+const protocolo = new Protocol()
+addProtocol('pmtiles', protocolo.tile)
+
+export interface Comandos { centralizar: () => void; mostrar: (p: Ponto, zoom?: number) => void; centro: () => Ponto }
+interface Props {
+  lojas: Loja[]; escolhida: string | null; destino: Loja | null; seguindo: boolean; aoSoltar: () => void
+  marcando: boolean; folga: number; achados: Map<string, string[]>; comandos: React.RefObject<Comandos | null>
+}
+
+const pontos = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features })
+
+export default function Mapa(p: Props) {
+  const { gps, setCentro, precosDaLoja, emUsd } = useDados()
+  const caixa = useRef<HTMLDivElement>(null)
+  const mapa = useRef<MapLibre | null>(null)
+  const [pronto, setPronto] = useState(0)
+  const [erro, setErro] = useState(false)
+  const escuro = useMidia('(prefers-color-scheme: dark)')
+  const parado = useMidia('(prefers-reduced-motion: reduce)')
+  const atual = useRef(p)
+  atual.current = p
+  const pos = gps.pos
+
+  useEffect(() => {
+    let vivo = true
+    let m: MapLibre | null = null
+    void db.arquivos.get('mapa').then((arq) => {
+      if (!vivo || !caixa.current) return
+      if (!arq) return setErro(true)
+      protocolo.add(new PMTiles(new FonteLocal(arq.blob)))
+      m = new MapLibre({
+        container: caixa.current, style: estilo(escuro), center: [CENTRO_CDE.lon, CENTRO_CDE.lat], zoom: 15.4, minZoom: 11.5, maxZoom: 19.5,
+        maxBounds: [[AREA_MAPA.oeste - 0.05, AREA_MAPA.sul - 0.05], [AREA_MAPA.leste + 0.05, AREA_MAPA.norte + 0.05]],
+        attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,
+      })
+      m.touchZoomRotate.disableRotation()
+      mapa.current = m
+      m.setMissingStyleImageResolver(() => porImagens(m!, matchMedia('(prefers-color-scheme: dark)').matches))
+      m.on('style.load', () => { porImagens(m!, matchMedia('(prefers-color-scheme: dark)').matches); setPronto((n) => n + 1) })
+      m.on('dragstart', () => atual.current.aoSoltar())
+      m.on('moveend', () => { const c = m!.getCenter(); setCentro({ lat: c.lat, lon: c.lng }) })
+      m.on('click', async (e) => {
+        if (atual.current.marcando) return
+        const r = 14
+        const f = m!.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers: ['precos', 'minhas', 'lojas', 'grupos'] })
+        const grupo = f.find((x) => x.layer.id === 'grupos')
+        const soltas = [...new Set(f.filter((x) => x.layer.id !== 'grupos').map((x) => x.properties.id as string))]
+        if (grupo && !soltas.length) return abrirGrupo(m!, grupo)
+        if (!soltas.length) return
+        if (soltas.length === 1) return irLoja(soltas[0]!)
+        // mais de uma sob o dedo: se for um toque certeiro numa só, abre; senão, mostra a lista
+        const alvo = m!.queryRenderedFeatures(e.point, { layers: ['precos', 'minhas', 'lojas'] })
+        const exatas = [...new Set(alvo.map((x) => x.properties.id as string))]
+        if (exatas.length === 1 && m!.getZoom() < 18.5) return irLoja(exatas[0]!)
+        ir(`ponto/${encodeURIComponent(soltas.join('|'))}`)
+      })
+    })
+    return () => { vivo = false; m?.remove(); mapa.current = null }
+    // o mapa nasce uma vez só
+  }, [])
+
+  async function abrirGrupo(m: MapLibre, g: MapGeoJSONFeature) {
+    const folhas = await (m.getSource('lojas') as GeoJSONSource).getClusterLeaves(g.properties.cluster_id, 500, 0)
+    const xy = folhas.map((f) => (f.geometry as GeoJSON.Point).coordinates as [number, number])
+    const o = Math.min(...xy.map((c) => c[0])), l = Math.max(...xy.map((c) => c[0])), s = Math.min(...xy.map((c) => c[1])), n = Math.max(...xy.map((c) => c[1]))
+    if (distanciaM({ lat: s, lon: o }, { lat: n, lon: l }) < 25) return ir(`ponto/${encodeURIComponent(folhas.map((f) => f.properties!.id).join('|'))}`)
+    m.fitBounds([[o, s], [l, n]], { padding: { top: 150, left: 50, right: 50, bottom: atual.current.folga + 50 }, maxZoom: 18.4, animate: !parado })
+    atual.current.aoSoltar()
+  }
+
+  const primeira = useRef(true)
+  useEffect(() => {
+    if (primeira.current) { primeira.current = false; return }
+    mapa.current?.setStyle(estilo(escuro), { diff: false })
+  }, [escuro])
+
+  useEffect(() => {
+    const m = mapa.current
+    if (!m || !pronto) return
+    const comuns: GeoJSON.Feature[] = []
+    const minhas: GeoJSON.Feature[] = []
+    for (const l of p.lojas) {
+      if (l.lat === null || l.lon === null || (p.marcando && l.id === p.escolhida)) continue
+      const ps = precosDaLoja.get(l.id) ?? []
+      const escolhida = l.id === p.escolhida
+      const f = (props: object): GeoJSON.Feature => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [l.lon!, l.lat!] }, properties: { id: l.id, nome: l.nome, cat: l.categoria, ...props } })
+      if (!ps.length && !l.queroPassar && !escolhida) { comuns.push(f({})); continue }
+      const buscados = p.achados.get(l.id) // na busca por produto, a etiqueta é a do produto buscado
+      const menor = (buscados ? ps.filter((x) => buscados.includes(x.produtoId)) : ps).toSorted((a, b) => emUsd(a) - emUsd(b))[0]
+      const outros = buscados ? 0 : new Set(ps.map((x) => x.produtoId)).size - 1
+      minhas.push(f({
+        estado: escolhida ? 'escolhida' : l.queroPassar ? 'passar' : 'normal', peso: escolhida ? 3 : ps.length ? 2 : 1,
+        preco: menor ? `${formatar(menor.valor, menor.moeda)}${outros > 0 ? ` +${outros}` : ''}` : '',
+      }))
+    }
+    ;(m.getSource('lojas') as GeoJSONSource | undefined)?.setData(pontos(comuns))
+    ;(m.getSource('minhas') as GeoJSONSource | undefined)?.setData(pontos(minhas))
+  }, [pronto, p.lojas, p.escolhida, p.marcando, p.achados, precosDaLoja, emUsd])
+
+  useEffect(() => {
+    const m = mapa.current
+    if (!m || !pronto) return
+    const por = (id: string, d: GeoJSON.GeoJSON) => (m.getSource(id) as GeoJSONSource | undefined)?.setData(d)
+    if (!pos) { por('eu', VAZIO); por('precisao', VAZIO); por('rota', VAZIO); return }
+    por('eu', { type: 'Feature', geometry: { type: 'Point', coordinates: [pos.lon, pos.lat] }, properties: { rumo: gps.rumo ?? 0, temRumo: gps.rumo !== null } })
+    por('precisao', pos.precisao > 8 ? { type: 'Feature', geometry: { type: 'Polygon', coordinates: [circulo(pos, Math.min(pos.precisao, 5000))] }, properties: {} } : VAZIO)
+    const d = p.destino
+    por('rota', d && d.lat !== null && d.lon !== null ? { type: 'Feature', geometry: { type: 'LineString', coordinates: [[pos.lon, pos.lat], [d.lon, d.lat]] }, properties: {} } : VAZIO)
+  }, [pronto, pos, gps.rumo, p.destino])
+
+  const mover = (c: Ponto, zoom?: number) => mapa.current?.easeTo({
+    center: [c.lon, c.lat], zoom: zoom ?? mapa.current.getZoom(), padding: atual.current.marcando ? { top: 0, bottom: 0, left: 0, right: 0 } : { top: 110, bottom: atual.current.folga, left: 0, right: 0 }, duration: parado ? 0 : 450,
+  })
+  p.comandos.current = {
+    centralizar: () => { if (pos) mover(pos, Math.max(mapa.current?.getZoom() ?? 0, 16.5)) },
+    mostrar: mover,
+    centro: () => { const m = mapa.current; const r = m?.getContainer(); const c = m && r ? m.unproject([r.clientWidth / 2, r.clientHeight / 2]) : null; return c ? { lat: c.lat, lon: c.lng } : CENTRO_CDE },
+  }
+
+  useEffect(() => { if (pronto && p.seguindo && pos && !gps.longe) mover(pos) }, [pronto, p.seguindo, pos])
+
+  // ao escolher uma loja (ou voltar a ela), leva o mapa até o ponto
+  useEffect(() => {
+    const l = p.lojas.find((x) => x.id === p.escolhida)
+    if (!pronto || !l || l.lat === null || l.lon === null) return
+    if (p.destino && pos && !gps.longe) {
+      mapa.current?.fitBounds([[Math.min(pos.lon, l.lon), Math.min(pos.lat, l.lat)], [Math.max(pos.lon, l.lon), Math.max(pos.lat, l.lat)]], { padding: { top: 230, bottom: 150, left: 70, right: 70 }, maxZoom: 18, animate: !parado })
+      return
+    }
+    mover({ lat: l.lat, lon: l.lon }, Math.max(mapa.current?.getZoom() ?? 0, 16.6))
+  }, [pronto, p.escolhida, p.destino?.id, p.marcando])
+
+  if (erro) return <div className="mapa-falta"><p>O mapa ainda não foi baixado.</p><button className="botao" onClick={() => ir('ajustes')}>Baixar o mapa</button></div>
+  return <div ref={caixa} className="mapa" data-pronto={pronto > 0} aria-label="Mapa das lojas" />
+}

@@ -1,0 +1,196 @@
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { ir, irLoja, porDistancia, useDados, useOnline, voltar, type Rota } from '../estado.tsx'
+import { CATEGORIAS, type Categoria } from '../lib/categorias.ts'
+import { mudarLoja, type Loja } from '../lib/db.ts'
+import { distanciaM, nomeDirecao, rumo, textoDistancia } from '../lib/geo.ts'
+import { situacao } from '../lib/horario.ts'
+import { pontuar } from '../lib/texto.ts'
+import Mapa, { type Comandos } from '../mapa/Mapa.tsx'
+import { Icone } from '../ui/Icone.tsx'
+import { Etiqueta, Folha, LinhaLoja, type Nivel } from '../ui/pecas.tsx'
+import { CabecaLoja, CorpoLoja } from './PaginaLoja.tsx'
+
+const altura = () => window.innerHeight
+
+export function TelaMapa({ rota, visivel }: { rota: Rota; visivel: boolean }) {
+  const { lojas, porId, produtos, precosDaLoja, precosDoProduto, emUsd, gps, referencia, porPerto, avisar } = useDados()
+  const [busca, setBusca] = useState('')
+  const q = useDeferredValue(busca.trim())
+  const [abertas, setAbertas] = useState(false)
+  const [passar, setPassar] = useState(false)
+  const [meus, setMeus] = useState(false)
+  const [cat, setCat] = useState<Categoria | ''>('')
+  const [seguindo, setSeguindo] = useState(true)
+  const [quantas, setQuantas] = useState(30)
+  const comandos = useRef<Comandos | null>(null)
+  const [H, setH] = useState(altura)
+  useEffect(() => { const f = () => setH(altura()); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [])
+  // de minuto em minuto, para "aberta agora" não envelhecer
+  const [minuto, setMinuto] = useState(0)
+  useEffect(() => { const t = setInterval(() => setMinuto((n) => n + 1), 60_000); return () => clearInterval(t) }, [])
+
+  // guarda a última tela de mapa, para o mapa não mudar enquanto outra aba está aberta
+  const ultima = useRef(rota)
+  if (visivel) ultima.current = rota
+  const r = ultima.current
+  const loja = ['loja', 'ir', 'marcar'].includes(r.nome) ? (porId.get(r.id) ?? null) : null
+  const indo = r.nome === 'ir' ? loja : null
+  const marcando = r.nome === 'marcar'
+  const [nivel, setNivel] = useState<Nivel>('meio')
+  useEffect(() => { if (visivel) setNivel(rota.nome === 'ir' || (rota.nome === 'mapa' && !busca) ? 'baixo' : 'meio') }, [rota.nome, rota.id, visivel])
+  useEffect(() => { if (q) setNivel((n) => (n === 'baixo' ? 'meio' : n)); setQuantas(30) }, [q])
+  useEffect(() => { if (indo) setSeguindo(false) }, [indo?.id])
+  const alturas = { baixo: indo ? 96 : loja ? 116 : 104, meio: Math.round(H * 0.45), alto: H - 64 - 12 }
+
+  const achados = useMemo(() => {
+    const nota = new Map<string, number>()
+    const porque = new Map<string, string[]>()
+    if (q) {
+      for (const l of lojas) {
+        const n = Math.max(pontuar(q, l.nome), pontuar(q, CATEGORIAS[l.categoria]) * 0.6)
+        if (n) nota.set(l.id, n)
+      }
+      for (const p of produtos) {
+        const n = pontuar(q, p.nome)
+        if (n) for (const x of precosDoProduto.get(p.id) ?? []) { nota.set(x.lojaId, Math.max(nota.get(x.lojaId) ?? 0, n + 5)); porque.set(x.lojaId, [...(porque.get(x.lojaId) ?? []), p.id]) }
+      }
+    }
+    const agora = new Date()
+    const f = lojas.filter((l) => (!q || nota.has(l.id)) && (!abertas || situacao(l.semana, agora).aberta) && (!passar || l.queroPassar) && (!meus || precosDaLoja.has(l.id)) && (!cat || l.categoria === cat))
+    return { f, nota, porque }
+  }, [q, lojas, produtos, precosDoProduto, precosDaLoja, abertas, passar, meus, cat, minuto])
+
+  const ordenadas = useMemo(() => {
+    const d = porDistancia(achados.f, referencia)
+    // nome certo primeiro; entre parecidas, a mais perto
+    return q ? d.toSorted((a, b) => Math.floor(achados.nota.get(b.id)! / 15) - Math.floor(achados.nota.get(a.id)! / 15)) : d
+  }, [achados, referencia, q])
+
+  const doPonto = r.nome === 'ponto' ? porDistancia(r.id.split('|').flatMap((i) => porId.get(i) ?? []), referencia) : null
+  const filtrado = Boolean(q || abertas || passar || meus || cat)
+  const comHorario = useMemo(() => lojas.filter((l) => l.semana).length, [lojas])
+  const naTela = useMemo(() => {
+    const extra = loja && !achados.f.includes(loja) ? [...achados.f, loja] : achados.f
+    return extra
+  }, [achados.f, loja])
+
+  const nomeProduto = (id: string) => produtos.find((p) => p.id === id)?.nome
+  const linha = (l: Loja) => {
+    const motivos = achados.porque.get(l.id)
+    return (
+      <LinhaLoja key={l.id} loja={l} extra={motivos?.slice(0, 3).map((id) => {
+        const p = precosDaLoja.get(l.id)!.filter((x) => x.produtoId === id).toSorted((a, b) => emUsd(a) - emUsd(b))[0]!
+        return <span key={id} className="motivo">{nomeProduto(id)} <Etiqueta valor={p.valor} moeda={p.moeda} /></span>
+      })} />
+    )
+  }
+
+  const centralizar = () => {
+    gps.ligar()
+    if (gps.longe) return avisar('Você está longe de Ciudad del Este. O mapa continua na cidade.')
+    setSeguindo(true)
+    comandos.current?.centralizar()
+  }
+  const confirmarPonto = async () => {
+    const c = comandos.current!.centro()
+    const antes = { lat: loja!.lat, lon: loja!.lon }
+    await mudarLoja(loja!.id, { lat: +c.lat.toFixed(6), lon: +c.lon.toFixed(6) })
+    avisar('Local salvo', () => mudarLoja(loja!.id, antes))
+    ir(`loja/${encodeURIComponent(loja!.id)}`, true)
+  }
+
+  return (
+    <div className="tela-mapa" hidden={!visivel} style={{ '--folha': `${marcando ? 0 : alturas[nivel === 'alto' ? 'meio' : nivel]}px` } as React.CSSProperties}>
+      <Mapa lojas={naTela} escolhida={loja?.id ?? null} destino={indo} seguindo={seguindo && !marcando} aoSoltar={() => setSeguindo(false)} marcando={marcando} achados={achados.porque} folga={marcando ? 0 : alturas[nivel === 'alto' ? 'meio' : nivel]} comandos={comandos} />
+
+      {marcando && loja ? (
+        <>
+          <div className="alvo"><Icone nome="pino" tam={44} /></div>
+          <div className="barra-topo solida"><button className="so-icone" aria-label="Cancelar" onClick={() => voltar()}><Icone nome="fechar" /></button><p>Arraste o mapa até <strong>{loja.nome}</strong> ficar na ponta do pino.</p></div>
+          <div className="confirma"><button className="botao" onClick={confirmarPonto}>Salvar este local</button></div>
+        </>
+      ) : indo ? <Indo loja={indo} /> : (
+        <div className="barra-topo">
+          <div className="busca">
+            <Icone nome="buscar" />
+            <input type="search" enterKeyHint="search" value={busca} placeholder="Loja, categoria ou produto" aria-label="Buscar loja, categoria ou produto" onChange={(e) => { setBusca(e.target.value); if (r.nome !== 'mapa') ir('', true) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+            {busca && <button className="so-icone" aria-label="Limpar busca" onClick={() => setBusca('')}><Icone nome="fechar" /></button>}
+            <button className="so-icone" aria-label="Ajustes" onClick={() => ir('ajustes')}><Icone nome="ajustes" /></button>
+          </div>
+          <div className="filtros" role="group" aria-label="Filtros">
+            <button aria-pressed={abertas} onClick={() => { setAbertas(!abertas); if (!abertas) avisar(`Só ${comHorario} lojas informam horário. As outras ficam escondidas neste filtro.`) }}>Abertas agora</button>
+            <button aria-pressed={passar} onClick={() => setPassar(!passar)}>Quero passar</button>
+            <button aria-pressed={meus} onClick={() => setMeus(!meus)}>Com meus produtos</button>
+            <select aria-label="Categoria" className={cat ? 'ligado' : ''} value={cat} onChange={(e) => setCat(e.target.value as Categoria | '')}>
+              <option value="">Categoria</option>
+              {Object.entries(CATEGORIAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </div>
+          <RecadoGps />
+        </div>
+      )}
+
+      {!marcando && (
+        <>
+          <button className={`mira${seguindo && porPerto ? ' ligada' : ''}`} aria-label="Centralizar em mim" onClick={centralizar}><Icone nome="mira" /></button>
+          <span className="credito">© OpenStreetMap</span>
+          <Folha chave={r.id} nivel={nivel} setNivel={setNivel} alturas={alturas} rotulo={loja ? loja.nome : 'Lojas'} cabeca={
+            loja ? <div className="com-fechar"><CabecaLoja loja={loja} /><button className="so-icone" aria-label="Fechar loja" onClick={() => voltar()}><Icone nome="fechar" /></button></div>
+            : doPonto ? <div className="com-fechar"><div className="cabeca-loja"><h2>{doPonto.length} lojas neste ponto</h2></div><button className="so-icone" aria-label="Fechar lista" onClick={() => voltar()}><Icone nome="fechar" /></button></div>
+            : <div className="cabeca-loja"><h2>{filtrado ? `${ordenadas.length} ${ordenadas.length === 1 ? 'loja' : 'lojas'}` : porPerto ? 'Mais perto de você' : 'Perto do centro do mapa'}</h2></div>
+          }>
+            {loja ? <CorpoLoja loja={loja} /> : (
+              <>
+                <ul className="lista">{(doPonto ?? ordenadas).slice(0, doPonto ? undefined : quantas).map(linha)}</ul>
+                {!doPonto && ordenadas.length > quantas && <button className="botao leve largo" onClick={() => setQuantas(quantas + 50)}>Mostrar mais lojas</button>}
+                {!doPonto && !ordenadas.length && <div className="vazio"><p>{q ? `Não achei “${q}” nas lojas nem nos seus produtos.` : 'Nenhuma loja com esses filtros.'}</p></div>}
+                {!doPonto && <button className="botao leve largo" onClick={() => ir('editar/nova')}><Icone nome="mais" tam={20} />Cadastrar loja que falta</button>}
+              </>
+            )}
+          </Folha>
+        </>
+      )}
+    </div>
+  )
+}
+
+function RecadoGps() {
+  const { gps } = useDados()
+  const { situacao: s, pos, longe } = gps
+  const txt =
+    s === 'negado' ? 'Local bloqueado. Libere a localização deste app nos ajustes do celular.'
+    : s === 'falhou' ? 'O celular não conseguiu achar sua posição.'
+    : s === 'demorando' && !pos ? 'O GPS está demorando. Perto de uma janela ou na rua ele pega melhor.'
+    : s === 'procurando' && !pos ? 'Procurando sua posição…'
+    : longe ? `Você está longe de Ciudad del Este (${textoDistancia(distanciaM(pos!, { lat: -25.5101, lon: -54.6093 }))} do centro).`
+    : pos && pos.precisao > 60 ? `Sinal fraco: posição com erro de até ${textoDistancia(pos.precisao)}.` : null
+  if (!txt) return null
+  return <div className="recado-gps" role="status">{txt}{['negado', 'falhou', 'demorando'].includes(s) && <button onClick={gps.ligar}>Tentar de novo</button>}</div>
+}
+
+function Indo({ loja }: { loja: Loja }) {
+  const { gps } = useDados()
+  const online = useOnline()
+  const p = gps.pos
+  const alvo = { lat: loja.lat!, lon: loja.lon! }
+  const d = p ? distanciaM(p, alvo) : null
+  const g = p ? rumo(p, alvo) : null
+  return (
+    <div className="indo">
+      <button className="so-icone" aria-label="Parar" onClick={() => voltar(`loja/${encodeURIComponent(loja.id)}`)}><Icone nome="fechar" /></button>
+      {d !== null && g !== null ? (
+        <>
+          <span className="seta" style={{ transform: `rotate(${g - (gps.rumo ?? 0)}deg)` }}><Icone nome="cima" tam={40} /></span>
+          <div className="corpo">
+            <strong className="metros">{textoDistancia(d)}</strong>
+            <span>{d < Math.max(20, Math.min(p!.precisao, 60)) ? 'Você chegou perto. Procure a fachada.' : `${gps.rumo === null ? 'para o' : 'siga a seta,'} ${nomeDirecao(g)}`}</span>
+          </div>
+        </>
+      ) : <div className="corpo"><strong>Sem a sua posição</strong><button className="texto" onClick={gps.ligar}>Ligar localização</button></div>}
+      <p className="nota">Linha reta, não é rota.{p ? ` Precisão de ${textoDistancia(p.precisao)}.` : ''}
+        {online && <a href={`https://www.google.com/maps/dir/?api=1&destination=${loja.lat},${loja.lon}&travelmode=walking`} target="_blank" rel="noreferrer">Abrir no Google Maps</a>}
+      </p>
+    </div>
+  )
+}
+export { irLoja }

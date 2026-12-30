@@ -1,0 +1,112 @@
+import { useMemo, useState } from 'react'
+import { ir, irLoja, useDados, useOnline, voltar } from '../estado.tsx'
+import { db, type Produto } from '../lib/db.ts'
+import { textoDistancia } from '../lib/geo.ts'
+import { doisTotais } from '../lib/moeda.ts'
+import { normalizar, pontuar } from '../lib/texto.ts'
+import { Icone } from '../ui/Icone.tsx'
+import { Etiqueta, Topo } from '../ui/pecas.tsx'
+import { LinhaPreco } from './PaginaLoja.tsx'
+
+export function useMenor() {
+  const { precosDoProduto, emUsd } = useDados()
+  return (id: string) => (precosDoProduto.get(id) ?? []).toSorted((a, b) => emUsd(a) - emUsd(b))
+}
+
+export function TelaProdutos() {
+  const { produtos, porId } = useDados()
+  const menor = useMenor()
+  const [q, setQ] = useState('')
+  const lista = useMemo(() => {
+    const c = produtos.map((p) => [q.trim() ? pontuar(q, p.nome) : 1, p] as const).filter(([n]) => n > 0)
+    return c.toSorted((a, b) => b[0] - a[0] || a[1].nome.localeCompare(b[1].nome)).map(([, p]) => p)
+  }, [q, produtos])
+  return (
+    <div className="tela aba">
+      <header className="topo"><h1>Produtos</h1></header>
+      <div className="rola">
+        {produtos.length > 0 && <div className="busca solta"><Icone nome="buscar" /><input type="search" value={q} placeholder="Buscar produto" aria-label="Buscar produto" onChange={(e) => setQ(e.target.value)} /></div>}
+        <ul className="lista">
+          {lista.map((p) => {
+            const ps = menor(p.id)
+            const n = new Set(ps.map((x) => x.lojaId)).size
+            return (
+              <li key={p.id}><button className="linha-simples" onClick={() => ir(`produto/${p.id}`)}>
+                <span className="corpo"><strong>{p.nome}</strong><span className="sub">{ps[0] ? <><span>{porId.get(ps[0].lojaId)?.nome ?? 'loja não identificada'}</span>{n > 1 && <span>menor de {n} lojas</span>}</> : 'Falta anotar o preço'}</span></span>
+                {ps[0] && <Etiqueta valor={ps[0].valor} moeda={ps[0].moeda} />}
+              </button></li>
+            )
+          })}
+        </ul>
+        {!produtos.length && <div className="vazio"><p>Nenhum preço anotado ainda.</p><p>Viu um preço na vitrine? Anote e compare depois.</p><button className="botao" onClick={() => ir('anotar')}>Anotar preço</button></div>}
+        {produtos.length > 0 && !lista.length && <p className="vazio">Nenhum produto com “{q}”.</p>}
+      </div>
+    </div>
+  )
+}
+
+export function TelaProduto({ id }: { id: string }) {
+  const { produtos, porId, dist, emUsd, cotacao, avisar, precosDoProduto } = useDados()
+  const menor = useMenor()
+  const online = useOnline()
+  const [nome, setNome] = useState<string | null>(null)
+  const p = produtos.find((x) => x.id === id)
+  if (!p) return <div className="tela"><Topo titulo="Produto" para="produtos" /><p className="vazio">Este produto foi apagado.</p></div>
+  const ps = menor(p.id)
+  const mudar = (m: Partial<Produto>) => db.produtos.update(p.id, m)
+
+  async function renomear() {
+    const novo = nome!.replace(/\s+/g, ' ').trim()
+    setNome(null)
+    if (!novo || novo === p!.nome) return
+    const outro = produtos.find((x) => x.id !== p!.id && normalizar(x.nome) === normalizar(novo))
+    if (!outro) return void mudar({ nome: novo })
+    // o nome já existe: junta os dois, com volta
+    const antes = precosDoProduto.get(p!.id) ?? []
+    await db.transaction('rw', db.produtos, db.precos, async () => {
+      await db.precos.bulkPut(antes.map((x) => ({ ...x, produtoId: outro.id })))
+      await db.produtos.put({ ...outro, naLista: outro.naLista || p!.naLista, links: [...new Set([...outro.links, ...p!.links])] })
+      await db.produtos.delete(p!.id)
+    })
+    avisar('Produtos iguais, juntei os dois', () => db.transaction('rw', db.produtos, db.precos, async () => { await db.produtos.bulkPut([p!, outro]); await db.precos.bulkPut(antes) }))
+    ir(`produto/${outro.id}`, true)
+  }
+  async function apagar() {
+    const fotos = (await db.fotos.bulkGet(ps.flatMap((x) => x.fotoId ?? []))).filter((f) => f !== undefined)
+    const guardado = p!
+    await db.transaction('rw', db.produtos, db.precos, db.fotos, async () => { await db.produtos.delete(guardado.id); await db.precos.bulkDelete(ps.map((x) => x.id)); await db.fotos.bulkDelete(fotos.map((f) => f.id)) })
+    avisar('Produto apagado', () => db.transaction('rw', db.produtos, db.precos, db.fotos, async () => { await db.produtos.put(guardado); await db.precos.bulkPut(ps); await db.fotos.bulkPut(fotos) }))
+    voltar('produtos')
+  }
+
+  return (
+    <div className="tela">
+      <Topo titulo="Comparar" para="produtos" acao={<button className="so-icone" aria-label="Apagar produto" onClick={apagar}><Icone nome="apagar" /></button>} />
+      <div className="rola">
+        {nome === null
+          ? <button className="nome-produto" onClick={() => setNome(p.nome)} aria-label={`Mudar o nome: ${p.nome}`}><h2>{p.nome}</h2><Icone nome="editar" tam={20} /></button>
+          : <form className="linha-campo" onSubmit={(e) => { e.preventDefault(); void renomear() }}><input autoFocus value={nome} aria-label="Nome do produto" onChange={(e) => setNome(e.target.value)} /><button className="botao">Salvar</button></form>}
+        <div className="na-lista">
+          <label className="marca"><input type="checkbox" checked={p.naLista} onChange={(e) => mudar({ naLista: e.target.checked })} /><span>Quero comprar</span></label>
+          {p.naLista && <div className="passo"><button aria-label="Diminuir quantidade" disabled={p.qtd <= 1} onClick={() => mudar({ qtd: p.qtd - 1 })}><Icone nome="menos" /></button><output aria-label="Quantidade">{p.qtd}</output><button aria-label="Aumentar quantidade" onClick={() => mudar({ qtd: p.qtd + 1 })}><Icone nome="mais" /></button></div>}
+        </div>
+        {ps.length > 0 && <h3>{ps.length === 1 ? 'Um preço anotado' : 'Do menor para o maior'}</h3>}
+        <ul className="lista">
+          {ps.map((x) => {
+            const l = porId.get(x.lojaId)
+            const d = l ? dist(l) : null
+            const aMais = emUsd(x) - emUsd(ps[0]!)
+            return <LinhaPreco key={x.id} p={x} titulo={l?.nome ?? 'loja não identificada'}
+              sub={<span className="sub">{d !== null && <span className="forte">{textoDistancia(d)}</span>}{aMais > 0.005 && <span>US$ {aMais.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} a mais</span>}{p.lojaId === x.lojaId && <span>Vou comprar aqui</span>}</span>}
+              acao={<><button className="botao" onClick={() => irLoja(x.lojaId)}><Icone nome="pino" tam={20} />Ver no mapa</button>
+                <button className="botao leve" onClick={() => mudar(p.lojaId === x.lojaId ? { lojaId: null } : { lojaId: x.lojaId, naLista: true })}>{p.lojaId === x.lojaId ? 'Desmarcar loja' : 'Comprar aqui'}</button></>} />
+          })}
+        </ul>
+        {!ps.length && <p className="vazio">Falta anotar o preço em alguma loja.</p>}
+        <button className={`botao largo${ps.length ? ' leve' : ''}`} onClick={() => ir(`anotar?produto=${encodeURIComponent(p.nome)}`)}><Icone nome="etiqueta" tam={20} />Anotar preço em {ps.length ? 'outra' : 'uma'} loja</button>
+        {p.links.map((u) => <p key={u} className="link-guardado"><Icone nome="link" tam={20} />{online ? <a href={u} target="_blank" rel="noreferrer">{u.replace(/^https?:\/\/(www\.)?/, '')}</a> : <span>{u.replace(/^https?:\/\/(www\.)?/, '')} <small className="fraco">abre com internet</small></span>}</p>)}
+        {ps[0] && p.qtd > 1 && <p className="fraco">{p.qtd} unidades no menor preço: {doisTotais(emUsd(ps[0]) * p.qtd, cotacao)}.</p>}
+      </div>
+    </div>
+  )
+}
