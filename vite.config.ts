@@ -4,9 +4,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// No GitHub Actions, GITHUB_REPOSITORY é "dono/nome": o app mora em /nome/.
+// No Cloudflare (WORKERS_CI) o app mora na raiz. No GitHub Pages, em /nome-do-repositorio/.
 const repo = process.env.GITHUB_REPOSITORY?.split('/')[1] ?? 'cde-bolso'
-const base = `/${repo}/`
+const base = process.env.WORKERS_CI ? '/' : `/${repo}/`
 const mapa = readFileSync('public/dados/mapa.pmtiles')
 const lojas = JSON.parse(readFileSync('public/dados/lojas.json', 'utf8'))
 

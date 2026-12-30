@@ -1,6 +1,7 @@
 # Decisões
 
-- **Sem Cloudflare e sem busca automática.** Pedido seu. O app não tem servidor. Colar um link guarda o link, tira o nome do produto dele e abre a anotação para loja e preço. Saíram também: fila de pesquisa, "Atualizar preços" e "Preço do site".
+- **Publicação.** A fila do GitHub Actions travou sem dar máquina a nenhuma tarefa, então o app também se publica pelo Cloudflare, ligado ao mesmo repositório (`wrangler.jsonc`). São só arquivos parados: não há função nem servidor.
+- **Sem busca automática.** Pedido seu. Colar um link guarda o link, tira o nome do produto dele e abre a anotação para loja e preço. Saíram também: fila de pesquisa, "Atualizar preços" e "Preço do site".
 - **Lojas do OpenStreetMap.** O Compras Paraguai respondeu com desafio anti-robô até no `robots.txt`. Não insisti. A Overpass API e a Geofabrik não responderam a partir deste ambiente; usei o extrato do Paraguai do OpenStreetMap França, que tem os mesmos dados.
 - **Só o município de Ciudad del Este**, pelo limite oficial. Foz, Presidente Franco e Hernandarias ficaram fora.
 - **Fora da lista:** serviços como oficina, salão, lavanderia, casa de câmbio e lotérica. Farmácias entraram.

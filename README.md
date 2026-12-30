@@ -2,7 +2,7 @@
 
 App para achar lojas e comparar preços em Ciudad del Este sem internet. Lojas e mapa: © colaboradores do OpenStreetMap (ODbL).
 
-Cada envio para `main` testa, constrói e publica no GitHub Pages.
+Cada envio para `main` constrói e publica no Cloudflare, quando o repositório está conectado lá. O GitHub Pages (`publicar.yml`) faz o mesmo, em outro endereço.
 
 ## Atualizar as lojas antes de viajar
 
