@@ -67,15 +67,16 @@ const hm = (m: number) => {
   return `${Math.floor(x / 60)}h${x % 60 ? String(x % 60).padStart(2, '0') : ''}`
 }
 
-export interface Situacao { aberta: boolean | null; texto: string }
+export interface Situacao { aberta: boolean | null; texto: string; breve?: boolean }
+const aberta = (falta: number, f: number): Situacao => (falta <= 60 ? { aberta: true, texto: `Fecha em ${falta} min`, breve: true } : { aberta: true, texto: `Aberta até ${hm(f)}` })
 
 export function situacao(semana: Semana | null, data = new Date()): Situacao {
   if (!semana) return { aberta: null, texto: 'Horário não informado' }
   const { dia, min } = agoraEm(data)
   const ontem = (dia + 6) % 7
-  for (const [, f] of semana[ontem]!) if (f > 1440 && min < f - 1440) return { aberta: true, texto: `Aberta até ${hm(f)}` }
+  for (const [, f] of semana[ontem]!) if (f > 1440 && min < f - 1440) return aberta(f - 1440 - min, f)
   for (const [i, f] of semana[dia]!) {
-    if (min >= i && min < f) return { aberta: true, texto: i === 0 && f === 1440 ? 'Aberta 24 horas' : `Aberta até ${hm(f)}` }
+    if (min >= i && min < f) return i === 0 && f === 1440 ? { aberta: true, texto: 'Aberta 24 horas' } : aberta(f - min, f)
   }
   for (const [i] of semana[dia]!) if (min < i) return { aberta: false, texto: `Fechada, abre às ${hm(i)}` }
   for (let k = 1; k <= 7; k++) {

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ir, irLoja, useDados, useMidia } from '../estado.tsx'
 import { db, type Loja } from '../lib/db.ts'
 import { AREA_MAPA, CENTRO_CDE, circulo, distanciaM, type Ponto } from '../lib/geo.ts'
+import { PAREI } from '../lib/viagem.ts'
 import { formatar } from '../lib/moeda.ts'
 import { FonteLocal } from '../lib/offline.ts'
 import { estilo, VAZIO } from './estilo.ts'
@@ -99,7 +100,7 @@ export default function Mapa(p: Props) {
       const ps = precosDaLoja.get(l.id) ?? []
       const escolhida = l.id === p.escolhida
       const f = (props: object): GeoJSON.Feature => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [l.lon!, l.lat!] }, properties: { id: l.id, nome: l.nome, cat: l.categoria, ...props } })
-      if (!ps.length && !l.queroPassar && !escolhida) { (l.categoria === 'shopping' ? marcos : comuns).push(f({})); continue }
+      if (!ps.length && !l.queroPassar && !escolhida) { (l.categoria === 'shopping' || l.id === PAREI ? marcos : comuns).push(f({})); continue }
       const buscados = p.achados.get(l.id) // na busca por produto, a etiqueta é a do produto buscado
       const menor = (buscados ? ps.filter((x) => buscados.includes(x.produtoId)) : ps).toSorted((a, b) => emUsd(a) - emUsd(b))[0]
       const outros = buscados ? 0 : new Set(ps.map((x) => x.produtoId)).size - 1

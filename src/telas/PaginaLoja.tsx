@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { ir, useDados, useOnline } from '../estado.tsx'
 import { CATEGORIAS } from '../lib/categorias.ts'
-import { db, mudarLoja, type Loja, type Preco } from '../lib/db.ts'
+import { db, gravarKv, mudarLoja, type Loja, type Preco } from '../lib/db.ts'
 import { textoDistancia } from '../lib/geo.ts'
 import { agoraEm, NOMES_DIAS, textoDia } from '../lib/horario.ts'
 import { formatar } from '../lib/moeda.ts'
+import { PAREI, textoLoja } from '../lib/viagem.ts'
 import { Icone } from '../ui/Icone.tsx'
 import { dataCurta, Estado, Etiqueta, Foto, useApagarPreco } from '../ui/pecas.tsx'
+import { useCompartilhar } from '../ui/viagem.tsx'
 
 export function CabecaLoja({ loja }: { loja: Loja }) {
   const { dist } = useDados()
@@ -15,9 +17,9 @@ export function CabecaLoja({ loja }: { loja: Loja }) {
     <div className="cabeca-loja">
       <h2>{loja.nome}</h2>
       <p className="sub">
-        <Estado loja={loja} />
+        {loja.id !== PAREI && <Estado loja={loja} />}
         {d !== null && <span className="forte">a {textoDistancia(d)}</span>}
-        <span>{CATEGORIAS[loja.categoria]}</span>
+        <span>{loja.id === PAREI ? 'Lugar que eu guardei' : CATEGORIAS[loja.categoria]}</span>
       </p>
     </div>
   )
@@ -44,10 +46,12 @@ export function LinhaPreco({ p, titulo, sub, acao, melhor }: { melhor?: boolean;
   const apagar = useApagarPreco()
   const [aberto, setAberto] = useState(false)
   const usd = emUsd(p)
+  const antes = p.historico[0]
+  const mudou = antes ? usd - emUsd(antes) : 0
   return (
     <li className={`linha-preco${melhor ? ' melhor' : ''}`}>
       <button className="cara" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
-        <span className="corpo">{melhor && <span className="selo aberta">Mais barato</span>}<strong>{titulo}</strong>{p.variacao && <span className="sub">{p.variacao}</span>}{sub}<span className="sub">Anotado por mim {dataCurta(p.em)}</span></span>
+        <span className="corpo">{melhor && <span className="selo aberta">Mais barato</span>}<strong>{titulo}</strong>{p.variacao && <span className="sub">{p.variacao}</span>}{sub}<span className="sub">Anotado por mim {dataCurta(p.em)}</span>{Math.abs(mudou) >= 0.01 && <span className={`sub ${mudou < 0 ? 'aberta' : 'fechada'}`}>{mudou < 0 ? 'Baixou' : 'Subiu'} {formatar(Math.round(Math.abs(mudou) * 100) / 100, 'USD')}</span>}</span>
         <span className="lado"><Etiqueta valor={p.valor} moeda={p.moeda} /><small>{p.moeda === 'BRL' ? formatar(Math.round(usd * 100) / 100, 'USD') : formatar(usd * cotacao.brl, 'BRL')}</small></span>
       </button>
       {aberto && (
@@ -67,7 +71,13 @@ export function LinhaPreco({ p, titulo, sub, acao, melhor }: { melhor?: boolean;
 }
 
 export function CorpoLoja({ loja }: { loja: Loja }) {
-  const { precosDaLoja, produtos } = useDados()
+  const { precosDaLoja, produtos, kv } = useDados()
+  const compartilhar = useCompartilhar()
+  useEffect(() => {
+    if (loja.id === PAREI) return
+    const r = (kv.get('recentes') as string[] | undefined) ?? []
+    if (r[0] !== loja.id) void gravarKv('recentes', [loja.id, ...r.filter((x) => x !== loja.id)].slice(0, 20))
+  }, [loja.id])
   const online = useOnline()
   const [obs, setObs] = useState(loja.obs)
   useEffect(() => setObs(loja.obs), [loja.id])
@@ -115,6 +125,7 @@ export function CorpoLoja({ loja }: { loja: Loja }) {
       <div className="botoes">
         <button className="botao leve" onClick={() => ir(`editar/${encodeURIComponent(loja.id)}`)}><Icone nome="editar" tam={20} />Editar dados</button>
         <button className="botao leve" onClick={() => ir(`marcar/${encodeURIComponent(loja.id)}`)}><Icone nome="pino" tam={20} />{loja.lat === null ? 'Marcar local' : 'Corrigir local'}</button>
+        <button className="botao leve" onClick={() => compartilhar(textoLoja(loja))}><Icone nome="compartilhar" tam={20} />Mandar para alguém</button>
         {online && loja.link && !loja.minha && <a className="botao leve" href={loja.link} target="_blank" rel="noreferrer"><Icone nome="externo" tam={20} />Ver na fonte</a>}
       </div>
     </>

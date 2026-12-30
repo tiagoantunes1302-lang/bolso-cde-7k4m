@@ -67,7 +67,8 @@ describe('distância', () => {
 describe('aberta agora, no horário de Brasília', () => {
   const s = lerHorarioOsm('Mo-Fr 07:00-16:00; Sa 07:00-12:00')!
   const em = (iso: string) => situacao(s, new Date(iso)) // UTC-3
-  it('aberta', () => expect(em('2026-12-30T18:59:00Z')).toEqual({ aberta: true, texto: 'Aberta até 16h' }))
+  it('aberta', () => expect(em('2026-12-30T17:30:00Z')).toEqual({ aberta: true, texto: 'Aberta até 16h' }))
+  it('avisa quando falta uma hora ou menos', () => expect(em('2026-12-30T18:25:00Z')).toEqual({ aberta: true, texto: 'Fecha em 35 min', breve: true }))
   it('fecha na hora certa', () => expect(em('2026-12-30T19:00:00Z')).toEqual({ aberta: false, texto: 'Fechada, abre amanhã às 7h' }))
   it('antes de abrir', () => expect(em('2026-12-30T09:30:00Z').texto).toBe('Fechada, abre às 7h'))
   it('domingo', () => expect(em('2027-01-03T15:00:00Z')).toEqual({ aberta: false, texto: 'Fechada, abre amanhã às 7h' }))

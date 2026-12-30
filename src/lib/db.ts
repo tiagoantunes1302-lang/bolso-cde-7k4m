@@ -8,6 +8,10 @@ import { normalizar, novoId } from './texto.ts'
 export interface Produto {
   id: string; nome: string; links: string[]; criadoEm: number
   naLista: boolean; qtd: number; lojaId: string | null; comprado: boolean
+  /** Quanto custa no Brasil, em reais. */
+  brasil?: number | null
+  /** Até quanto quero pagar, e quanto paguei por unidade. */
+  alvo?: { valor: number; moeda: Moeda } | null; pago?: { valor: number; moeda: Moeda } | null
 }
 export interface Preco {
   id: string; produtoId: string; lojaId: string; valor: number; moeda: Moeda; variacao: string; obs: string
@@ -20,7 +24,7 @@ export interface MinhaLoja {
   minha: boolean
   nome?: string; categoria?: Categoria; endereco?: string | null; semana?: Semana | null; telefone?: string | null; whatsapp?: string | null
   lat?: number | null; lon?: number | null
-  obs: string; queroPassar: boolean; ordem: number; visitada: boolean; link?: string | null
+  obs: string; queroPassar: boolean; ordem: number; visitada: boolean; link?: string | null; favorita?: boolean
 }
 export interface Pendente { id: string; texto: string; url: string | null; nome: string; tipo: 'texto' | 'loja'; em: number }
 export interface Kv { chave: string; valor: unknown }
@@ -45,15 +49,15 @@ db.version(1).stores({
 })
 
 export type Loja = LojaGuardada & {
-  minha: boolean; obs: string; queroPassar: boolean; ordem: number; visitada: boolean; editada: boolean
+  minha: boolean; obs: string; queroPassar: boolean; ordem: number; visitada: boolean; editada: boolean; favorita: boolean
 }
 
 export function juntarLojas(base: LojaGuardada[], minhas: MinhaLoja[]): Loja[] {
   const por = new Map(minhas.map((m) => [m.lojaId, m]))
   const aplicar = (b: LojaGuardada, m: MinhaLoja | undefined): Loja => {
-    const l: Loja = { ...b, minha: false, obs: '', queroPassar: false, ordem: 0, visitada: false, editada: false }
+    const l: Loja = { ...b, minha: false, obs: '', queroPassar: false, ordem: 0, visitada: false, editada: false, favorita: false }
     if (!m) return l
-    Object.assign(l, { minha: m.minha, obs: m.obs, queroPassar: m.queroPassar, ordem: m.ordem, visitada: m.visitada })
+    Object.assign(l, { minha: m.minha, obs: m.obs, queroPassar: m.queroPassar, ordem: m.ordem, visitada: m.visitada, favorita: m.favorita ?? false })
     for (const k of ['nome', 'categoria', 'endereco', 'semana', 'telefone', 'whatsapp', 'lat', 'lon', 'link'] as const)
       if (m[k] !== undefined) {
         ;(l as unknown as Record<string, unknown>)[k] = m[k]

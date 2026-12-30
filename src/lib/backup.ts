@@ -9,7 +9,7 @@ interface Backup {
   ajustes: { chave: string; valor: unknown }[]
   fotos: { id: string; tipo: string; base64: string }[]
 }
-const AJUSTES = ['cotacao', 'cota', 'moeda', 'ordemLojas']
+const AJUSTES = ['cotacao', 'cota', 'moeda', 'ordemLojas', 'ordemProdutos', 'pessoas', 'orcamento', 'taxaCartao', 'conferir']
 
 async function paraBase64(b: Blob): Promise<string> {
   const u = new Uint8Array(await b.arrayBuffer())
@@ -69,14 +69,15 @@ export function gerarCsv(produtos: Produto[], precos: Preco[], lojas: Map<string
 }
 
 /** Entrega o arquivo. No iPhone instalado, a folha de compartilhar é o caminho que funciona. */
-export async function entregarArquivo(b: Blob, nome: string): Promise<void> {
+export async function entregarArquivo(b: Blob, nome: string): Promise<boolean> {
   const f = new File([b], nome, { type: b.type })
   if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [f] })) {
-    try { await navigator.share({ files: [f] }); return } catch (e) { if ((e as Error).name === 'AbortError') return }
+    try { await navigator.share({ files: [f] }); return true } catch (e) { if ((e as Error).name === 'AbortError') return false }
   }
   const a = document.createElement('a')
   a.href = URL.createObjectURL(b)
   a.download = nome
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 30_000)
+  return true
 }

@@ -18,3 +18,13 @@
 - **Shoppings e galerias ficam fora dos grupos numerados**, com nome no mapa, porque servem de referência para se achar.
 - **Nomes do mapa em Archivo**, a mesma fonte do app, desenhados no próprio aparelho.
 - **"Não aparecer em buscadores":** a página leva `noindex`. O `robots.txt` vai junto, mas em `/nome-do-repositorio/` os buscadores não o leem; quem vale é o `noindex`.
+
+## Vinte melhorias (30/12/2026)
+
+1. Conversor de dólar, real e guarani. 2. Preço com a taxa do cartão, que você informa. 3. Preço no Brasil e quanto economiza. 4. "Quero pagar até". 5. Imposto estimado. 6. Cota para várias pessoas. 7. Quanto vou levar e quanto sobra. 8. Quanto paguei e quanto já gastei. 9. Melhor caminho entre as lojas. 10. Onde parei. 11. Aviso de "Fecha em 40 min". 12. Vistas há pouco. 13. Favoritas. 14. Lembrete de cópia de segurança. 15. Ordem dos produtos. 16. Mandar a lista. 17. Mandar a loja. 18. Tudo numa loja só. 19. O que conferir antes de sair e de pagar. 20. Frases em espanhol.
+
+- **Imposto:** metade do que passa da cota. Como a cota é de cada pessoa e um item não se divide, o que um item sozinho passa sempre conta. É estimativa, e o app diz isso.
+- **Taxa do cartão** começa vazia: o app não chuta IOF nem taxa de banco.
+- **Melhor caminho** é em linha reta, sem ruas.
+- **"Onde parei"** é guardado como um lugar meu, então aparece no mapa e entra no backup, mas não é oferecido para anotar preço.
+- **O que já estava salvo não muda:** tudo entrou como campo opcional.

@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
 import { ir, irLoja, useDados, useOnline, voltar } from '../estado.tsx'
-import { db, type Produto } from '../lib/db.ts'
+import { db, gravarKv, type Produto } from '../lib/db.ts'
 import { textoDistancia } from '../lib/geo.ts'
-import { doisTotais } from '../lib/moeda.ts'
+import { doisTotais, formatar } from '../lib/moeda.ts'
 import { normalizar, pontuar } from '../lib/texto.ts'
+import { economia } from '../lib/viagem.ts'
 import { Vazio } from '../ui/Fachada.tsx'
 import { Icone } from '../ui/Icone.tsx'
 import { Etiqueta, Topo } from '../ui/pecas.tsx'
+import { CampoValor } from '../ui/viagem.tsx'
 import { LinhaPreco } from './PaginaLoja.tsx'
 
 export function useMenor() {
@@ -14,27 +16,45 @@ export function useMenor() {
   return (id: string) => (precosDoProduto.get(id) ?? []).toSorted((a, b) => emUsd(a) - emUsd(b))
 }
 
+const ORDENS = { nome: 'De A a Z', recente: 'Anotados há pouco', barato: 'Mais baratos', economia: 'Maior economia' } as const
+type Ordem = keyof typeof ORDENS
+
+/** "R$ 900 a menos que no Brasil (13%)" */
+function Vantagem({ brasil, usd }: { brasil: number; usd: number }) {
+  const { cotacao } = useDados()
+  const e = economia(brasil, usd, cotacao)
+  return <span className={e.reais > 0 ? 'aberta' : 'fechada'}>{e.reais === 0 ? 'Mesmo preço do Brasil' : `${formatar(Math.abs(e.reais), 'BRL')} ${e.reais > 0 ? 'a menos' : 'a mais'} que no Brasil (${Math.abs(e.pct)}%)`}</span>
+}
+
 export function TelaProdutos() {
-  const { produtos, porId } = useDados()
+  const { produtos, porId, kv, emUsd, cotacao } = useDados()
   const menor = useMenor()
   const [q, setQ] = useState('')
+  const ordem = (kv.get('ordemProdutos') as Ordem | undefined) ?? 'nome'
   const lista = useMemo(() => {
     const c = produtos.map((p) => [q.trim() ? pontuar(q, p.nome) : 1, p] as const).filter(([n]) => n > 0)
-    return c.toSorted((a, b) => b[0] - a[0] || a[1].nome.localeCompare(b[1].nome)).map(([, p]) => p)
-  }, [q, produtos])
+    const val = new Map(ordem === 'nome' ? [] : produtos.map((p) => {
+      const ps = menor(p.id)
+      const usd = ps[0] ? emUsd(ps[0]) : Infinity
+      return [p.id, ordem === 'recente' ? -Math.max(p.criadoEm, ...ps.map((x) => x.em)) : ordem === 'barato' ? usd : p.brasil && ps[0] ? -economia(p.brasil, usd, cotacao).reais : Infinity] as const
+    }))
+    const v = (p: Produto) => Math.min(1e15, val.get(p.id) ?? 0)
+    return c.toSorted((a, b) => b[0] - a[0] || v(a[1]) - v(b[1]) || a[1].nome.localeCompare(b[1].nome)).map(([, p]) => p)
+  }, [q, produtos, ordem, emUsd, cotacao])
   return (
     <div className="tela aba">
       <header className="topo capa"><h1>Produtos</h1>
         {produtos.length > 0 && <div className="busca solta"><Icone nome="buscar" /><input type="search" value={q} placeholder="Buscar produto" aria-label="Buscar produto" onChange={(e) => setQ(e.target.value)} /></div>}
       </header>
       <div className="rola">
+        {produtos.length > 1 && <label className="ordenar"><span>Ordem</span><select value={ordem} onChange={(e) => gravarKv('ordemProdutos', e.target.value)}>{Object.entries(ORDENS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
         <ul className="lista">
           {lista.map((p) => {
             const ps = menor(p.id)
             const n = new Set(ps.map((x) => x.lojaId)).size
             return (
               <li key={p.id}><button className="linha-simples" onClick={() => ir(`produto/${p.id}`)}>
-                <span className="corpo"><strong>{p.nome}</strong><span className="sub">{ps[0] ? <><span>{porId.get(ps[0].lojaId)?.nome ?? 'loja não identificada'}</span>{n > 1 && <span>menor de {n} lojas</span>}</> : 'Falta anotar o preço'}</span></span>
+                <span className="corpo"><strong>{p.nome}</strong><span className="sub">{ps[0] ? <><span>{porId.get(ps[0].lojaId)?.nome ?? 'loja não identificada'}</span>{n > 1 && <span>menor de {n} lojas</span>}</> : 'Falta anotar o preço'}{ps[0] && p.brasil ? <Vantagem brasil={p.brasil} usd={emUsd(ps[0])} /> : null}{ps[0] && p.alvo && emUsd(ps[0]) <= emUsd(p.alvo) + 0.005 && <span className="selo aberta">Dentro do que quero pagar</span>}</span></span>
                 {ps[0] && <Etiqueta valor={ps[0].valor} moeda={ps[0].moeda} />}
               </button></li>
             )
@@ -92,6 +112,16 @@ export function TelaProduto({ id }: { id: string }) {
           <label className="marca"><input type="checkbox" checked={p.naLista} onChange={(e) => mudar({ naLista: e.target.checked })} /><span>Quero comprar</span></label>
           {p.naLista && <div className="passo"><button aria-label="Diminuir quantidade" disabled={p.qtd <= 1} onClick={() => mudar({ qtd: p.qtd - 1 })}><Icone nome="menos" /></button><output aria-label="Quantidade">{p.qtd}</output><button aria-label="Aumentar quantidade" onClick={() => mudar({ qtd: p.qtd + 1 })}><Icone nome="mais" /></button></div>}
         </div>
+        </section>
+        <section className="painel vale">
+          <div className="duas">
+            <CampoValor rotulo="Preço no Brasil" moedas={['BRL']} valor={p.brasil ? { valor: p.brasil, moeda: 'BRL' } : null} aoSalvar={(v) => mudar({ brasil: v?.valor ?? null })} />
+            <CampoValor rotulo="Quero pagar até" valor={p.alvo ?? null} aoSalvar={(v) => mudar({ alvo: v })} />
+          </div>
+          {ps[0] && p.brasil ? <p><Vantagem brasil={p.brasil} usd={emUsd(ps[0])} /> <span className="fraco">Sem contar imposto.</span></p> : null}
+          {ps[0] && p.alvo && <p>{emUsd(ps[0]) <= emUsd(p.alvo) + 0.005 ? <span className="aberta">O menor preço está dentro do que você quer pagar.</span> : <>Falta baixar {formatar(Math.round((emUsd(ps[0]) - emUsd(p.alvo)) * 100) / 100, 'USD')} para chegar no que você quer pagar.</>}</p>}
+          {p.naLista && <label className="marca"><input type="checkbox" checked={p.comprado} onChange={(e) => mudar({ comprado: e.target.checked })} /><span>Já comprei</span></label>}
+          {p.naLista && p.comprado && <CampoValor rotulo="Quanto paguei em cada" valor={p.pago ?? null} aoSalvar={(v) => mudar({ pago: v })} />}
         </section>
         {ps.length > 0 && <h3>{ps.length === 1 ? 'Um preço anotado' : 'Do mais barato para o mais caro'}</h3>}
         <ul className="lista">

@@ -1,7 +1,7 @@
 import {
   ArrowDown, ArrowUp, BookOpen, Camera, Car, Check, ChevronLeft, ChevronRight, ClipboardPaste, Clock, Download, ExternalLink, Flag, Glasses,
-  History, Link, ListChecks, LocateFixed, Map as MapaIcone, MapPin, MessageCircle, Minus, Navigation, Pencil, Phone, Pill, Plus, Search, Settings, Share, Shirt,
-  ShoppingBag, ShoppingBasket, Smartphone, Sofa, SprayCan, Store, Tag, ToyBrick, Trash2, TriangleAlert, Upload, Volleyball, Wine, Wrench, X, type IconNode,
+  History, Link, ListChecks, LocateFixed, Luggage, Map as MapaIcone, MapPin, MessageCircle, Minus, Navigation, Pencil, Phone, Pill, Plus, Route, Search, Settings, Share, Shirt,
+  ShoppingBag, ShoppingBasket, Smartphone, Sofa, SprayCan, SquareParking, Star, Store, Tag, ToyBrick, Trash2, TriangleAlert, Upload, Volleyball, Wine, Wrench, X, type IconNode,
 } from 'lucide'
 import { createElement } from 'react'
 import type { Categoria } from '../lib/categorias.ts'
@@ -10,7 +10,7 @@ export const ICONES = {
   baixo: ArrowDown, cima: ArrowUp, camera: Camera, certo: Check, voltar: ChevronLeft, avancar: ChevronRight, colar: ClipboardPaste, relogio: Clock,
   baixar: Download, externo: ExternalLink, passar: Flag, historico: History, link: Link, lista: ListChecks, mira: LocateFixed, mapa: MapaIcone, pino: MapPin,
   mensagem: MessageCircle, menos: Minus, ir: Navigation, editar: Pencil, telefone: Phone, mais: Plus, buscar: Search, ajustes: Settings, compartilhar: Share,
-  etiqueta: Tag, apagar: Trash2, aviso: TriangleAlert, enviar: Upload, fechar: X,
+  etiqueta: Tag, apagar: Trash2, aviso: TriangleAlert, enviar: Upload, fechar: X, viagem: Luggage, estrela: Star, estacionar: SquareParking, caminho: Route,
 } satisfies Record<string, IconNode>
 export type NomeIcone = keyof typeof ICONES
 

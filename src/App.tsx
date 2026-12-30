@@ -8,6 +8,8 @@ import { EditarLoja } from './telas/EditarLoja.tsx'
 import { TelaLista } from './telas/Lista.tsx'
 import { Preparar } from './telas/Preparar.tsx'
 import { TelaProduto, TelaProdutos } from './telas/Produtos.tsx'
+import { TelaViagem } from './telas/Viagem.tsx'
+import { useSemBackup } from './ui/viagem.tsx'
 import { TelaMapa } from './telas/TelaMapa.tsx'
 import { Icone, type NomeIcone } from './ui/Icone.tsx'
 
@@ -28,6 +30,7 @@ const TELA_CHEIA = ['anotar', 'editar', 'marcar']
 export function App() {
   const { kv, gps, aviso, fecharAviso, lojas } = useDados()
   const rota = useRota()
+  const semBackup = useSemBackup()
   const preparado = kv.get('preparado') === true
   const [compartilhado] = useState(recebido)
   const { needRefresh: [temNova], updateServiceWorker } = useRegisterSW()
@@ -44,6 +47,7 @@ export function App() {
       case 'produtos': return <TelaProdutos />
       case 'produto': return <TelaProduto key={rota.id} id={rota.id} />
       case 'lista': return <TelaLista compartilhado={compartilhado} />
+      case 'viagem': return <TelaViagem />
       case 'ajustes': return <Ajustes />
       case 'anotar': return <Anotar rota={rota} />
       case 'editar': return <EditarLoja key={rota.id} rota={rota} />
@@ -52,7 +56,7 @@ export function App() {
   }, [rota, compartilhado])
   if (!preparado) return <Preparar />
   const cheia = TELA_CHEIA.includes(rota.nome)
-  const aba = (nome: string, rotulo: string, icone: NomeIcone, ativa: boolean) => <button key={nome} aria-current={ativa ? 'page' : undefined} onClick={() => ir(nome)}><i><Icone nome={icone} /></i>{rotulo}</button>
+  const aba = (nome: string, rotulo: string, icone: NomeIcone, ativa: boolean, ponto = false) => <button key={nome} aria-current={ativa ? 'page' : undefined} onClick={() => ir(nome)}><i><Icone nome={icone} />{ponto && <b className="ponto" />}</i>{rotulo}</button>
   return (
     <div className={`app${cheia ? ' cheia' : ''}`}>
       <main>
@@ -66,7 +70,8 @@ export function App() {
           {aba('', 'Mapa', 'mapa', noMapa)}
           {aba('produtos', 'Produtos', 'etiqueta', rota.nome === 'produtos' || rota.nome === 'produto')}
           {aba('lista', 'Minha lista', 'lista', rota.nome === 'lista')}
-          <button className="anotar-ja" onClick={() => ir(rota.nome === 'loja' || rota.nome === 'ir' ? `anotar?loja=${encodeURIComponent(rota.id)}` : 'anotar')}><Icone nome="mais" />Anotar preço</button>
+          {aba('viagem', 'Viagem', 'viagem', rota.nome === 'viagem' || rota.nome === 'ajustes', semBackup >= 5)}
+          <button className="anotar-ja" onClick={() => ir(rota.nome === 'loja' || rota.nome === 'ir' ? `anotar?loja=${encodeURIComponent(rota.id)}` : 'anotar')}><Icone nome="mais" />Anotar</button>
         </nav>
       )}
     </div>

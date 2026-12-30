@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
 import { useDados, useOnline } from '../estado.tsx'
 import { db, gravarKv } from '../lib/db.ts'
-import { entregarArquivo, exportarBackup, gerarCsv, importarBackup } from '../lib/backup.ts'
+import { entregarArquivo, gerarCsv, importarBackup } from '../lib/backup.ts'
 import { formatar, lerPreco } from '../lib/moeda.ts'
 import { baixarMapa, estadoOffline, garantirApp, garantirLojas, type EstadoOffline } from '../lib/offline.ts'
 import { Icone } from '../ui/Icone.tsx'
 import { Topo } from '../ui/pecas.tsx'
+import { useFazerBackup } from '../ui/viagem.tsx'
 
 export function Ajustes() {
   const d = useDados()
   const { cotacao, avisar, kv, lojas, produtos, precos } = d
   const online = useOnline()
+  const fazerBackup = useFazerBackup()
   const [est, setEst] = useState<EstadoOffline | null>(null)
   const [brl, setBrl] = useState(String(cotacao.brl).replace('.', ','))
   const [pyg, setPyg] = useState(String(cotacao.pyg))
@@ -74,7 +76,7 @@ export function Ajustes() {
         <h3>Cópia de segurança</h3>
         <p className="fraco">{precos.length} preços e {produtos.length} produtos, com as fotos.</p>
         <div className="botoes">
-          <button className="botao leve" onClick={async () => entregarArquivo(await exportarBackup(), nome('json'))}><Icone nome="baixar" tam={20} />Exportar backup</button>
+          <button className="botao leve" onClick={fazerBackup}><Icone nome="baixar" tam={20} />Exportar backup</button>
           <label className="botao leve"><Icone nome="enviar" tam={20} />Importar backup
             <input type="file" accept="application/json,.json" className="escondido" onChange={async (e) => {
               const f = e.target.files?.[0]

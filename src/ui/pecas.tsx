@@ -5,6 +5,7 @@ import { db, type Loja, type Preco } from '../lib/db.ts'
 import { textoDistancia } from '../lib/geo.ts'
 import { situacao } from '../lib/horario.ts'
 import { formatar, type Moeda } from '../lib/moeda.ts'
+import { PAREI } from '../lib/viagem.ts'
 import { Placa } from './Fachada.tsx'
 import { Icone } from './Icone.tsx'
 
@@ -34,7 +35,7 @@ export function Topo({ titulo, acao, para = '' }: { titulo: string; acao?: React
 
 export function Estado({ loja }: { loja: Loja }) {
   const s = situacao(loja.semana)
-  return <span className={`selo ${s.aberta === null ? 'semhora' : s.aberta ? 'aberta' : 'fechada'}`}>{s.texto}</span>
+  return <span className={`selo ${s.aberta === null ? 'semhora' : s.breve ? 'breve' : s.aberta ? 'aberta' : 'fechada'}`}>{s.texto}</span>
 }
 
 export function LinhaLoja({ loja, extra, aoTocar }: { loja: Loja; extra?: ReactNode; aoTocar?: () => void }) {
@@ -46,9 +47,9 @@ export function LinhaLoja({ loja, extra, aoTocar }: { loja: Loja; extra?: ReactN
       <button className="linha-loja" onClick={aoTocar ?? (() => irLoja(loja.id))}>
         <Placa cat={loja.categoria} passar={loja.queroPassar} />
         <span className="corpo">
-          <strong>{loja.nome}</strong>
+          <strong>{loja.nome}{loja.favorita && <span className="fav"><Icone nome="estrela" tam={16} /><span className="escondido">favorita</span></span>}</strong>
           <span className="sub">
-            {loja.lat === null ? 'Sem local confirmado' : loja.semana ? <Estado loja={loja} /> : CATEGORIAS[loja.categoria]}
+            {loja.lat === null ? 'Sem local confirmado' : loja.semana ? <Estado loja={loja} /> : loja.id === PAREI ? 'Lugar que eu guardei' : CATEGORIAS[loja.categoria]}
             {n > 0 && <span>{n === 1 ? '1 preço meu' : `${n} preços meus`}</span>}
           </span>
           {extra}

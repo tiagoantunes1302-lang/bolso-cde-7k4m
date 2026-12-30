@@ -5,6 +5,7 @@ import { textoDistancia } from '../lib/geo.ts'
 import { comprimirFoto } from '../lib/foto.ts'
 import { converter, formatar, lerPreco, MOEDAS, SIMBOLO, type Moeda } from '../lib/moeda.ts'
 import { normalizar, pontuar } from '../lib/texto.ts'
+import { PAREI } from '../lib/viagem.ts'
 import { Placa, Toldo } from '../ui/Fachada.tsx'
 import { Icone } from '../ui/Icone.tsx'
 import { Etiqueta } from '../ui/pecas.tsx'
@@ -27,7 +28,7 @@ export function Anotar({ rota }: { rota: Rota }) {
   const [foco, setFoco] = useState(false)
   const chave = rota.p.toString()
 
-  const perto = useMemo(() => porDistancia(lojas.filter((l) => l.lat !== null), referencia), [lojas, referencia])
+  const perto = useMemo(() => porDistancia(lojas.filter((l) => l.lat !== null && l.id !== PAREI), referencia), [lojas, referencia])
   const [sugerida, setSugerida] = useState(false)
 
   async function comecar(ignorarRascunho = false) {
@@ -185,7 +186,7 @@ export function EscolherLoja({ perto, aoEscolher, aoFechar }: { perto: Loja[]; a
   const lista = useMemo(() => {
     if (!q.trim()) return perto.slice(0, 25)
     const ordem = new Map(perto.map((l, i) => [l.id, i]))
-    return lojas.map((l) => [pontuar(q, l.nome), l] as const).filter(([n]) => n > 0)
+    return lojas.filter((l) => l.id !== PAREI).map((l) => [pontuar(q, l.nome), l] as const).filter(([n]) => n > 0)
       .toSorted((a, b) => Math.floor(b[0] / 15) - Math.floor(a[0] / 15) || (ordem.get(a[1].id) ?? 9e9) - (ordem.get(b[1].id) ?? 9e9)).slice(0, 40).map(([, l]) => l)
   }, [q, perto, lojas])
   return (

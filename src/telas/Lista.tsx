@@ -1,15 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ir, irLoja, porDistancia, useDados } from '../estado.tsx'
-import { acharOuCriarProduto, db, gravarKv, mudarLoja, type Loja, type Pendente, type Preco, type Produto } from '../lib/db.ts'
+import { acharOuCriarProduto, db, gravarKv, mudarLoja, type Loja, type Pendente, type Produto } from '../lib/db.ts'
 import { textoDistancia } from '../lib/geo.ts'
 import { linhasDe, reconhecer } from '../lib/links.ts'
 import { doisTotais, formatar } from '../lib/moeda.ts'
 import { normalizar, novoId, pontuar } from '../lib/texto.ts'
+import { imposto, lojaUnica, roteiro, tamanhoCaminho, textoLista } from '../lib/viagem.ts'
 import { Placa, Vazio } from '../ui/Fachada.tsx'
 import { Icone } from '../ui/Icone.tsx'
 import { Estado, Etiqueta } from '../ui/pecas.tsx'
-import { useMenor } from './Produtos.tsx'
+import { useCompartilhar, useConta } from '../ui/viagem.tsx'
 
 /** Lojas com esse nome. Só nome igual ou que começa igual; o resto não é palpite que se faça. */
 export function lojasComNome(nome: string, lojas: Loja[]): Loja[] {
@@ -114,40 +115,38 @@ function Escolha({ p }: { p: Pendente }) {
 }
 
 function ParteProdutos() {
-  const { produtos, porId, precosDoProduto, emUsd, cotacao, kv, avisar } = useDados()
-  const menor = useMenor()
+  const { porId, precosDoProduto, emUsd, cotacao, kv, avisar } = useDados()
+  const { itens, precoDe, conta } = useConta()
+  const compartilhar = useCompartilhar()
   const [editaCota, setEditaCota] = useState(false)
-  const cota = (kv.get('cota') as number | undefined) ?? 500
-  const itens = produtos.filter((p) => p.naLista).toSorted((a, b) => Number(a.comprado) - Number(b.comprado) || a.criadoEm - b.criadoEm)
-  const precoDe = (p: Produto): Preco | undefined => {
-    const ps = menor(p.id)
-    return (p.lojaId && ps.find((x) => x.lojaId === p.lojaId)) || ps[0]
-  }
+  const cotaUm = (kv.get('cota') as number | undefined) ?? 500
+  const pessoas = (kv.get('pessoas') as number | undefined) ?? 1
   if (!itens.length) return <Vazio cats={['eletronicos', 'shopping', 'perfumaria']} titulo="O que você quer comprar?"><p>Digite o nome ou cole o link no campo azul aí em cima. Depois é só anotar o preço em cada loja.</p></Vazio>
-  let total = 0
-  let semPreco = 0
-  const porLoja = new Map<string, number>()
-  for (const p of itens) {
-    const x = precoDe(p)
-    if (!x) { semPreco++; continue }
-    const v = emUsd(x) * p.qtd
-    total += v
-    porLoja.set(x.lojaId, (porLoja.get(x.lojaId) ?? 0) + v)
-  }
+  const { total, semPreco, porLoja } = conta
+  const cota = cotaUm * pessoas
   const passou = total > cota
+  const taxa = imposto(conta.unidades, cotaUm, pessoas)
+  const faltam = itens.filter((p) => !p.comprado)
+  const unica = lojaUnica(faltam, precosDoProduto, emUsd)
+  const us = (n: number) => formatar(Math.round(n * 100) / 100, 'USD')
   return (
     <>
       <section className="painel total">
         <p className="fraco">Total da lista</p>
-        <p className="grande">{formatar(Math.round(total * 100) / 100, 'USD')} <span>{formatar(total * cotacao.brl, 'BRL')}</span></p>
+        <p className="grande">{us(total)} <span>{formatar(total * cotacao.brl, 'BRL')}</span></p>
         {semPreco > 0 && <p className="fraco">{semPreco === 1 ? '1 produto ainda sem preço' : `${semPreco} produtos ainda sem preço`} fora da conta.</p>}
+        {conta.gasto > 0 && <p>Já comprei {us(conta.gasto)}, falta {us(conta.falta)}.</p>}
+        {conta.comBrasil > 0 && <p className={conta.economia >= 0 ? 'aberta' : 'fechada'}>{formatar(Math.abs(conta.economia), 'BRL')} {conta.economia >= 0 ? 'a menos' : 'a mais'} que no Brasil, em {conta.comBrasil === 1 ? '1 produto' : `${conta.comBrasil} produtos`}.</p>}
         <div className={`cota${passou ? ' passou' : ''}`}>
-          <p>{passou ? `Passou ${formatar(Math.round((total - cota) * 100) / 100, 'USD')} da cota de ` : 'Cota de isenção: '}
-            {editaCota ? <input inputMode="numeric" autoFocus aria-label="Cota em dólares" defaultValue={cota} onBlur={(e) => { const n = Number(e.target.value.replace(/\D/g, '')); if (n > 0) void gravarKv('cota', n); setEditaCota(false) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
-              : <button className="texto" onClick={() => setEditaCota(true)}>{formatar(cota, 'USD')}</button>}</p>
+          <p>{passou ? `Passou ${us(total - cota)} da cota de ` : 'Cota de isenção: '}
+            {editaCota ? <input inputMode="numeric" autoFocus aria-label="Cota em dólares" defaultValue={cotaUm} onBlur={(e) => { const n = Number(e.target.value.replace(/\D/g, '')); if (n > 0) void gravarKv('cota', n); setEditaCota(false) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+              : <button className="texto" onClick={() => setEditaCota(true)}>{formatar(cotaUm, 'USD')}</button>}{pessoas > 1 && ` por pessoa, ${formatar(cota, 'USD')} ao todo`}</p>
           <div className="barra" role="progressbar" aria-label="Uso da cota" aria-valuemin={0} aria-valuemax={cota} aria-valuenow={Math.round(Math.min(total, cota))}><i style={{ width: `${Math.min(100, (total / cota) * 100)}%` }} /></div>
-          <p className="fraco">Valor de referência, por pessoa, na entrada por terra. Também há limite de quantidade. Confira a regra na Receita Federal.</p>
+          <div className="na-lista"><span>Pessoas viajando</span><div className="passo"><button aria-label="Menos pessoas" disabled={pessoas <= 1} onClick={() => gravarKv('pessoas', pessoas - 1)}><Icone nome="menos" /></button><output aria-label="Pessoas">{pessoas}</output><button aria-label="Mais pessoas" onClick={() => gravarKv('pessoas', pessoas + 1)}><Icone nome="mais" /></button></div></div>
+          {taxa > 0 && <p><strong>Imposto estimado: {us(taxa)}</strong> ou {formatar(taxa * cotacao.brl, 'BRL')}. É metade do que passa da cota.</p>}
+          <p className="fraco">Estimativa para entrada por terra. A cota é de cada pessoa e um produto não se divide entre duas. Também há limite de quantidade. Confira a regra na Receita Federal.</p>
         </div>
+        <button className="botao leve largo" onClick={() => compartilhar(textoLista(itens, precoDe, porId, conta, cotacao))}><Icone nome="compartilhar" tam={20} />Mandar a lista para alguém</button>
       </section>
       <ul className="lista">
         {itens.map((p) => {
@@ -162,7 +161,7 @@ function ParteProdutos() {
                   {x ? <span>{porId.get(x.lojaId)?.nome ?? 'loja não identificada'}</span> : <span>Salvo, falta o preço</span>}
                   {n > 1 && !p.lojaId && <span>menor de {n} preços</span>}
                 </span></span>
-                {x && <Etiqueta valor={x.valor} moeda={x.moeda} />}
+                {(p.comprado && p.pago) ? <Etiqueta valor={p.pago.valor} moeda={p.pago.moeda} /> : x && <Etiqueta valor={x.valor} moeda={x.moeda} />}
               </button>
               <button className="so-icone" aria-label={`Tirar ${p.nome} da lista`} onClick={async () => { await db.produtos.update(p.id, { naLista: false }); avisar('Tirado da lista', () => db.produtos.update(p.id, { naLista: true })) }}><Icone nome="fechar" tam={20} /></button>
             </li>
@@ -170,6 +169,7 @@ function ParteProdutos() {
         })}
       </ul>
       {porLoja.size > 1 && <><h3>Quanto em cada loja</h3><dl className="ficha">{[...porLoja].toSorted((a, b) => b[1] - a[1]).map(([id, v]) => <div key={id}><dt>{porId.get(id)?.nome ?? 'loja não identificada'}</dt><dd>{doisTotais(v, cotacao)}</dd></div>)}</dl></>}
+      {unica && faltam.length > 1 && <><h3>Tudo numa loja só</h3><button className="painel linha-simples" onClick={() => irLoja(unica.lojaId)}><span className="corpo"><strong>{porId.get(unica.lojaId)?.nome ?? 'loja não identificada'}</strong><span className="sub">Tem preço de {unica.quantos} dos {faltam.length} que faltam: {doisTotais(unica.usd, cotacao)}</span></span><Icone nome="avancar" /></button></>}
     </>
   )
 }
@@ -189,11 +189,24 @@ function ParteLojas() {
       await gravarKv('ordemLojas', 'minha')
     })
   }
+  const falta = lista.filter((l) => !l.visitada)
+  const comLugar = falta.filter((l) => l.lat !== null)
+  const anda = tamanhoCaminho(falta, porPerto ? referencia : null)
+  async function montar() {
+    const antes = { ordem: kv.get('ordemLojas') ?? 'perto', lojas: marcadas.map((l) => [l.id, l.ordem] as const) }
+    const nova = [...roteiro(falta, referencia), ...lista.filter((l) => l.visitada)]
+    await db.transaction('rw', db.minhasLojas, db.kv, async () => {
+      for (const [k, l] of nova.entries()) await mudarLoja(l.id, { ordem: k })
+      await gravarKv('ordemLojas', 'minha')
+    })
+    avisar('Roteiro montado', () => db.transaction('rw', db.minhasLojas, db.kv, async () => { for (const [id, ordem] of antes.lojas) await mudarLoja(id, { ordem }); await gravarKv('ordemLojas', antes.ordem) }))
+  }
   if (!marcadas.length) return <Vazio cats={['shopping', 'roupas', 'casa']} titulo="Em quais lojas quer passar?"><p>Digite o nome da loja aí em cima, ou abra a loja no mapa e toque em “Quero passar”.</p></Vazio>
   return (
     <>
       <div className="ordem"><span>{minhaOrdem ? 'Na minha ordem' : porPerto ? 'Da mais perto para a mais longe' : 'Pela distância do centro do mapa'}</span>
         {minhaOrdem && <button className="texto" onClick={() => gravarKv('ordemLojas', 'perto')}>Ordenar por distância</button>}</div>
+      {comLugar.length > 1 && <div className="painel caminho"><p>{minhaOrdem ? 'Nesta ordem' : 'Indo nesta ordem'}, são uns <strong>{textoDistancia(anda)}</strong> em linha reta.</p>{comLugar.length > 2 && <button className="botao" onClick={montar}><Icone nome="caminho" tam={20} />Montar o melhor caminho</button>}</div>}
       <ol className="lista">
         {lista.map((l, i) => {
           const aqui = (precosDaLoja.get(l.id) ?? []).toSorted((a, b) => Number(nomes.get(b.produtoId)?.naLista) - Number(nomes.get(a.produtoId)?.naLista))
