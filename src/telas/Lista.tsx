@@ -6,6 +6,7 @@ import { textoDistancia } from '../lib/geo.ts'
 import { linhasDe, reconhecer } from '../lib/links.ts'
 import { doisTotais, formatar } from '../lib/moeda.ts'
 import { normalizar, novoId, pontuar } from '../lib/texto.ts'
+import { Placa, Vazio } from '../ui/Fachada.tsx'
 import { Icone } from '../ui/Icone.tsx'
 import { Estado, Etiqueta } from '../ui/pecas.tsx'
 import { useMenor } from './Produtos.tsx'
@@ -69,8 +70,7 @@ export function TelaLista({ compartilhado }: { compartilhado: string | null }) {
 
   return (
     <div className="tela aba">
-      <header className="topo"><h1>Minha lista</h1></header>
-      <div className="rola">
+      <header className="topo capa"><h1>Minha lista</h1>
         <form className="entrada" onSubmit={(e) => { e.preventDefault(); void receber(txt) }}>
           <textarea aria-label="Cole um link ou digite um produto ou uma loja" placeholder="Cole um link ou digite o nome" value={txt} rows={Math.min(6, Math.max(1, txt.split('\n').length))} onChange={(e) => setTxt(e.target.value)} />
           <div className="botoes">
@@ -78,6 +78,8 @@ export function TelaLista({ compartilhado }: { compartilhado: string | null }) {
             <button type="button" className="botao leve" onClick={colar}><Icone nome="colar" tam={20} />Colar link</button>
           </div>
         </form>
+      </header>
+      <div className="rola">
         {pendentes.length > 0 && <section className="duvidas"><h3>Precisa da sua escolha</h3>{pendentes.map((p) => <Escolha key={p.id} p={p} />)}</section>}
         <div className="partes" role="tablist">
           {(['produtos', 'lojas'] as const).map((x) => <button key={x} role="tab" aria-selected={parte === x} onClick={() => setParte(x)}>{x === 'produtos' ? `Produtos (${d.produtos.filter((p) => p.naLista).length})` : `Lojas (${lojas.filter((l) => l.queroPassar).length})`}</button>)}
@@ -121,7 +123,7 @@ function ParteProdutos() {
     const ps = menor(p.id)
     return (p.lojaId && ps.find((x) => x.lojaId === p.lojaId)) || ps[0]
   }
-  if (!itens.length) return <p className="vazio">Sua lista está vazia. Cole um link ou digite o que quer comprar.</p>
+  if (!itens.length) return <Vazio cats={['eletronicos', 'shopping', 'perfumaria']} titulo="O que você quer comprar?"><p>Digite o nome ou cole o link no campo azul aí em cima. Depois é só anotar o preço em cada loja.</p></Vazio>
   let total = 0
   let semPreco = 0
   const porLoja = new Map<string, number>()
@@ -135,6 +137,18 @@ function ParteProdutos() {
   const passou = total > cota
   return (
     <>
+      <section className="painel total">
+        <p className="fraco">Total da lista</p>
+        <p className="grande">{formatar(Math.round(total * 100) / 100, 'USD')} <span>{formatar(total * cotacao.brl, 'BRL')}</span></p>
+        {semPreco > 0 && <p className="fraco">{semPreco === 1 ? '1 produto ainda sem preço' : `${semPreco} produtos ainda sem preço`} fora da conta.</p>}
+        <div className={`cota${passou ? ' passou' : ''}`}>
+          <p>{passou ? `Passou ${formatar(Math.round((total - cota) * 100) / 100, 'USD')} da cota de ` : 'Cota de isenção: '}
+            {editaCota ? <input inputMode="numeric" autoFocus aria-label="Cota em dólares" defaultValue={cota} onBlur={(e) => { const n = Number(e.target.value.replace(/\D/g, '')); if (n > 0) void gravarKv('cota', n); setEditaCota(false) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+              : <button className="texto" onClick={() => setEditaCota(true)}>{formatar(cota, 'USD')}</button>}</p>
+          <div className="barra" role="progressbar" aria-label="Uso da cota" aria-valuemin={0} aria-valuemax={cota} aria-valuenow={Math.round(Math.min(total, cota))}><i style={{ width: `${Math.min(100, (total / cota) * 100)}%` }} /></div>
+          <p className="fraco">Valor de referência, por pessoa, na entrada por terra. Também há limite de quantidade. Confira a regra na Receita Federal.</p>
+        </div>
+      </section>
       <ul className="lista">
         {itens.map((p) => {
           const x = precoDe(p)
@@ -155,18 +169,7 @@ function ParteProdutos() {
           )
         })}
       </ul>
-      <section className="total">
-        <p className="grande">{doisTotais(total, cotacao)}</p>
-        {semPreco > 0 && <p className="fraco">{semPreco === 1 ? '1 produto ainda sem preço' : `${semPreco} produtos ainda sem preço`} fora da conta.</p>}
-        {porLoja.size > 1 && <dl className="ficha">{[...porLoja].toSorted((a, b) => b[1] - a[1]).map(([id, v]) => <div key={id}><dt>{porId.get(id)?.nome ?? 'loja não identificada'}</dt><dd>{doisTotais(v, cotacao)}</dd></div>)}</dl>}
-        <div className={`cota${passou ? ' passou' : ''}`}>
-          <p>{passou ? `Passou ${formatar(Math.round((total - cota) * 100) / 100, 'USD')} da cota de ` : 'Cota de isenção: '}
-            {editaCota ? <input inputMode="numeric" autoFocus aria-label="Cota em dólares" defaultValue={cota} onBlur={(e) => { const n = Number(e.target.value.replace(/\D/g, '')); if (n > 0) void gravarKv('cota', n); setEditaCota(false) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
-              : <button className="texto" onClick={() => setEditaCota(true)}>{formatar(cota, 'USD')}</button>}</p>
-          <div className="barra" role="progressbar" aria-label="Uso da cota" aria-valuemin={0} aria-valuemax={cota} aria-valuenow={Math.round(Math.min(total, cota))}><i style={{ width: `${Math.min(100, (total / cota) * 100)}%` }} /></div>
-          <p className="fraco">Valor de referência, por pessoa, na entrada por terra. Também há limite de quantidade. Confira a regra na Receita Federal.</p>
-        </div>
-      </section>
+      {porLoja.size > 1 && <><h3>Quanto em cada loja</h3><dl className="ficha">{[...porLoja].toSorted((a, b) => b[1] - a[1]).map(([id, v]) => <div key={id}><dt>{porId.get(id)?.nome ?? 'loja não identificada'}</dt><dd>{doisTotais(v, cotacao)}</dd></div>)}</dl></>}
     </>
   )
 }
@@ -186,7 +189,7 @@ function ParteLojas() {
       await gravarKv('ordemLojas', 'minha')
     })
   }
-  if (!marcadas.length) return <p className="vazio">Nenhuma loja marcada. Digite o nome dela aí em cima ou toque em “Quero passar” no mapa.</p>
+  if (!marcadas.length) return <Vazio cats={['shopping', 'roupas', 'casa']} titulo="Em quais lojas quer passar?"><p>Digite o nome da loja aí em cima, ou abra a loja no mapa e toque em “Quero passar”.</p></Vazio>
   return (
     <>
       <div className="ordem"><span>{minhaOrdem ? 'Na minha ordem' : porPerto ? 'Da mais perto para a mais longe' : 'Pela distância do centro do mapa'}</span>
@@ -198,6 +201,7 @@ function ParteLojas() {
             <li key={l.id} className={`parada${l.visitada ? ' comprado' : ''}`}>
               <label className="caixa"><input type="checkbox" checked={l.visitada} aria-label={`Já passei em ${l.nome}`} onChange={(e) => mudarLoja(l.id, { visitada: e.target.checked })} /></label>
               <button className="linha-simples" onClick={() => irLoja(l.id)}>
+                <Placa cat={l.categoria} passar />
                 <span className="corpo"><strong>{l.nome}</strong><span className="sub">{dist(l) !== null && <span className="forte">{textoDistancia(dist(l)!)}</span>}{l.lat === null ? <span>Sem local confirmado</span> : <Estado loja={l} />}</span>
                   {aqui.slice(0, 4).map((x) => <span className="motivo" key={x.id}>{nomes.get(x.produtoId)?.nome} <Etiqueta valor={x.valor} moeda={x.moeda} /></span>)}
                 </span>

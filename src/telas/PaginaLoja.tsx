@@ -15,9 +15,9 @@ export function CabecaLoja({ loja }: { loja: Loja }) {
     <div className="cabeca-loja">
       <h2>{loja.nome}</h2>
       <p className="sub">
-        <span>{CATEGORIAS[loja.categoria]}</span>
-        {d !== null && <span className="forte">{textoDistancia(d)}</span>}
         <Estado loja={loja} />
+        {d !== null && <span className="forte">a {textoDistancia(d)}</span>}
+        <span>{CATEGORIAS[loja.categoria]}</span>
       </p>
     </div>
   )
@@ -28,26 +28,26 @@ export function AcoesLoja({ loja }: { loja: Loja }) {
   const zap = loja.whatsapp?.replace(/\D/g, '')
   return (
     <div className="acoes">
-      <button disabled={loja.lat === null} onClick={() => ir(`ir/${encodeURIComponent(loja.id)}`)}><Icone nome="ir" />Ir até lá</button>
+      <button className="principal" disabled={loja.lat === null} onClick={() => ir(`ir/${encodeURIComponent(loja.id)}`)}><Icone nome="ir" />Ir até lá</button>
+      <button onClick={() => ir(`anotar?loja=${encodeURIComponent(loja.id)}`)}><Icone nome="etiqueta" />Anotar preço</button>
       <button aria-pressed={loja.queroPassar} onClick={async () => { await mudarLoja(loja.id, { queroPassar: !loja.queroPassar, visitada: false }); avisar(loja.queroPassar ? 'Saiu de Quero passar' : 'Marcada em Quero passar') }}>
         <Icone nome="passar" />{loja.queroPassar ? 'Vou passar' : 'Quero passar'}
       </button>
       {zap ? <a href={`https://wa.me/${zap}`} target="_blank" rel="noreferrer"><Icone nome="mensagem" />WhatsApp</a>
         : loja.telefone ? <a href={`tel:${loja.telefone.split(/[;,/]/)[0]!.replace(/[^\d+]/g, '')}`}><Icone nome="telefone" />Ligar</a> : null}
-      <button onClick={() => ir(`anotar?loja=${encodeURIComponent(loja.id)}`)}><Icone nome="etiqueta" />Anotar preço</button>
     </div>
   )
 }
 
-export function LinhaPreco({ p, titulo, sub, acao }: { p: Preco; titulo: string; sub?: React.ReactNode; acao?: React.ReactNode }) {
+export function LinhaPreco({ p, titulo, sub, acao, melhor }: { melhor?: boolean; p: Preco; titulo: string; sub?: React.ReactNode; acao?: React.ReactNode }) {
   const { emUsd, cotacao } = useDados()
   const apagar = useApagarPreco()
   const [aberto, setAberto] = useState(false)
   const usd = emUsd(p)
   return (
-    <li className="linha-preco">
+    <li className={`linha-preco${melhor ? ' melhor' : ''}`}>
       <button className="cara" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
-        <span className="corpo"><strong>{titulo}</strong>{p.variacao && <span className="sub">{p.variacao}</span>}{sub}<span className="sub">Anotado por mim {dataCurta(p.em)}</span></span>
+        <span className="corpo">{melhor && <span className="selo aberta">Mais barato</span>}<strong>{titulo}</strong>{p.variacao && <span className="sub">{p.variacao}</span>}{sub}<span className="sub">Anotado por mim {dataCurta(p.em)}</span></span>
         <span className="lado"><Etiqueta valor={p.valor} moeda={p.moeda} /><small>{p.moeda === 'BRL' ? formatar(Math.round(usd * 100) / 100, 'USD') : formatar(usd * cotacao.brl, 'BRL')}</small></span>
       </button>
       {aberto && (
@@ -87,22 +87,22 @@ export function CorpoLoja({ loja }: { loja: Loja }) {
         <div className="recado"><p>Sem local confirmado.</p><button className="botao" onClick={() => ir(`marcar/${encodeURIComponent(loja.id)}`)}>Marcar no mapa</button></div>
       )}
       {loja.suspeita && <div className="recado"><p>O local informado fica fora de Ciudad del Este. Confira antes de ir.</p></div>}
-      <h3>Anotados por mim</h3>
+      <h3>Preços que anotei</h3>
       {ps.length ? <ul className="lista">{ps.map((p) => <LinhaPreco key={p.id} p={p} titulo={nomes.get(p.produtoId) ?? 'Produto'} />)}</ul>
-        : <p className="vazio">Nenhum preço anotado aqui ainda.</p>}
+        : <div className="painel convite"><p>Nenhum preço anotado aqui ainda.</p></div>}
       <label className="campo"><span>Observação</span>
         <textarea rows={2} value={obs} placeholder="Ex.: 2º andar, no fundo" onChange={(e) => setObs(e.target.value)} onBlur={() => { if (obs !== loja.obs) void mudarLoja(loja.id, { obs }) }} />
       </label>
       <h3>Sobre a loja</h3>
-      <dl className="ficha">
-        <div><dt>Endereço</dt><dd>{loja.endereco ?? 'não informado'}</dd></div>
-        <div><dt>Horário</dt><dd>{loja.semana ? <>
+      <dl className="ficha sobre">
+        <div><dt><Icone nome="pino" tam={22} />Endereço</dt><dd>{loja.endereco ?? 'não informado'}</dd></div>
+        <div><dt><Icone nome="relogio" tam={22} />Horário</dt><dd>{loja.semana ? <>
           <strong>Hoje: {textoDia(loja.semana[hoje]!)}</strong>
           <details><summary>Ver a semana</summary>{[1, 2, 3, 4, 5, 6, 0].map((d) => <span key={d} className="dia"><span>{NOMES_DIAS[d]}</span><span>{textoDia(loja.semana![d]!)}</span></span>)}</details>
         </> : loja.horarioTexto ?? 'não informado'}</dd></div>
-        <div><dt>Telefone</dt><dd>{loja.telefone ?? loja.whatsapp ?? 'não informado'}</dd></div>
-        {loja.site && <div><dt>Site</dt><dd><a href={/^https?:/.test(loja.site) ? loja.site : `https://${loja.site}`} target="_blank" rel="noreferrer">{loja.site.replace(/^https?:\/\/(www\.)?/, '')}</a></dd></div>}
-        <div><dt>Fonte</dt><dd>
+        <div><dt><Icone nome="telefone" tam={22} />Telefone</dt><dd>{loja.telefone ?? loja.whatsapp ?? 'não informado'}</dd></div>
+        {loja.site && <div><dt><Icone nome="externo" tam={22} />Site</dt><dd><a href={/^https?:/.test(loja.site) ? loja.site : `https://${loja.site}`} target="_blank" rel="noreferrer">{loja.site.replace(/^https?:\/\/(www\.)?/, '')}</a></dd></div>}
+        <div><dt><Icone nome="historico" tam={22} />Fonte</dt><dd>
           {loja.minha ? 'Cadastrada por mim' : <>
             {loja.fonte === 'osm' ? 'OpenStreetMap' : loja.fonte === 'compras-paraguai' ? 'Compras Paraguai' : 'OpenStreetMap e Compras Paraguai'}
             {loja.registro && `, registro de ${loja.registro.slice(5, 7)}/${ano}`}

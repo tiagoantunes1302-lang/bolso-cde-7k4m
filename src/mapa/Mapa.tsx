@@ -15,7 +15,7 @@ setWorkerUrl(trabalhador)
 const protocolo = new Protocol()
 addProtocol('pmtiles', protocolo.tile)
 
-export interface Comandos { centralizar: () => void; mostrar: (p: Ponto, zoom?: number) => void; centro: () => Ponto }
+export interface Comandos { centralizar: () => void; mostrar: (p: Ponto, zoom?: number) => void; enquadrar: (lojas: Ponto[]) => void; centro: () => Ponto }
 interface Props {
   lojas: Loja[]; escolhida: string | null; destino: Loja | null; seguindo: boolean; aoSoltar: () => void
   marcando: boolean; folga: number; achados: Map<string, string[]>; comandos: React.RefObject<Comandos | null>
@@ -56,14 +56,14 @@ export default function Mapa(p: Props) {
       m.on('click', async (e) => {
         if (atual.current.marcando) return
         const r = 14
-        const f = m!.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers: ['precos', 'minhas', 'lojas', 'grupos'] })
+        const f = m!.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers: ['precos', 'minhas', 'marcos', 'lojas', 'grupos'] })
         const grupo = f.find((x) => x.layer.id === 'grupos')
         const soltas = [...new Set(f.filter((x) => x.layer.id !== 'grupos').map((x) => x.properties.id as string))]
         if (grupo && !soltas.length) return abrirGrupo(m!, grupo)
         if (!soltas.length) return
         if (soltas.length === 1) return irLoja(soltas[0]!)
         // mais de uma sob o dedo: se for um toque certeiro numa só, abre; senão, mostra a lista
-        const alvo = m!.queryRenderedFeatures(e.point, { layers: ['precos', 'minhas', 'lojas'] })
+        const alvo = m!.queryRenderedFeatures(e.point, { layers: ['precos', 'minhas', 'marcos', 'lojas'] })
         const exatas = [...new Set(alvo.map((x) => x.properties.id as string))]
         if (exatas.length === 1 && m!.getZoom() < 18.5) return irLoja(exatas[0]!)
         ir(`ponto/${encodeURIComponent(soltas.join('|'))}`)
@@ -78,7 +78,7 @@ export default function Mapa(p: Props) {
     const xy = folhas.map((f) => (f.geometry as GeoJSON.Point).coordinates as [number, number])
     const o = Math.min(...xy.map((c) => c[0])), l = Math.max(...xy.map((c) => c[0])), s = Math.min(...xy.map((c) => c[1])), n = Math.max(...xy.map((c) => c[1]))
     if (distanciaM({ lat: s, lon: o }, { lat: n, lon: l }) < 25) return ir(`ponto/${encodeURIComponent(folhas.map((f) => f.properties!.id).join('|'))}`)
-    m.fitBounds([[o, s], [l, n]], { padding: { top: 150, left: 50, right: 50, bottom: atual.current.folga + 50 }, maxZoom: 18.4, animate: !parado })
+    enquadrar([{ lat: s, lon: o }, { lat: n, lon: l }], 18.4)
     atual.current.aoSoltar()
   }
 
@@ -92,13 +92,14 @@ export default function Mapa(p: Props) {
     const m = mapa.current
     if (!m || !pronto) return
     const comuns: GeoJSON.Feature[] = []
+    const marcos: GeoJSON.Feature[] = [] // shoppings e galerias não entram em grupo: servem de referência
     const minhas: GeoJSON.Feature[] = []
     for (const l of p.lojas) {
       if (l.lat === null || l.lon === null || (p.marcando && l.id === p.escolhida)) continue
       const ps = precosDaLoja.get(l.id) ?? []
       const escolhida = l.id === p.escolhida
       const f = (props: object): GeoJSON.Feature => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [l.lon!, l.lat!] }, properties: { id: l.id, nome: l.nome, cat: l.categoria, ...props } })
-      if (!ps.length && !l.queroPassar && !escolhida) { comuns.push(f({})); continue }
+      if (!ps.length && !l.queroPassar && !escolhida) { (l.categoria === 'shopping' ? marcos : comuns).push(f({})); continue }
       const buscados = p.achados.get(l.id) // na busca por produto, a etiqueta é a do produto buscado
       const menor = (buscados ? ps.filter((x) => buscados.includes(x.produtoId)) : ps).toSorted((a, b) => emUsd(a) - emUsd(b))[0]
       const outros = buscados ? 0 : new Set(ps.map((x) => x.produtoId)).size - 1
@@ -108,6 +109,7 @@ export default function Mapa(p: Props) {
       }))
     }
     ;(m.getSource('lojas') as GeoJSONSource | undefined)?.setData(pontos(comuns))
+    ;(m.getSource('marcos') as GeoJSONSource | undefined)?.setData(pontos(marcos))
     ;(m.getSource('minhas') as GeoJSONSource | undefined)?.setData(pontos(minhas))
   }, [pronto, p.lojas, p.escolhida, p.marcando, p.achados, precosDaLoja, emUsd])
 
@@ -123,11 +125,24 @@ export default function Mapa(p: Props) {
   }, [pronto, pos, gps.rumo, p.destino])
 
   const mover = (c: Ponto, zoom?: number) => mapa.current?.easeTo({
-    center: [c.lon, c.lat], zoom: zoom ?? mapa.current.getZoom(), padding: atual.current.marcando ? { top: 0, bottom: 0, left: 0, right: 0 } : { top: 110, bottom: atual.current.folga, left: 0, right: 0 }, duration: parado ? 0 : 450,
+    center: [c.lon, c.lat], zoom: zoom ?? mapa.current.getZoom(), padding: atual.current.marcando ? { top: 0, bottom: 0, left: 0, right: 0 } : { top: atual.current.escolhida ? 90 : 170, bottom: atual.current.folga, left: 0, right: 0 }, duration: parado ? 0 : 450,
   })
+  /** Põe os pontos na parte livre do mapa. O fitBounds soma a margem dele à que já existe e desiste quando não cabe. */
+  function enquadrar(ls: Ponto[], maximo: number) {
+    const m = mapa.current
+    if (!m || !ls.length) return
+    const { clientWidth: w, clientHeight: h } = m.getContainer()
+    const topo = 190
+    const y = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI)
+    const xs = ls.map((l) => l.lon), ys = ls.map((l) => l.lat)
+    const [o, l, s, n] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    const cabe = Math.min((w - 110) / ((l - o) / 360 || 1e-9), Math.max(40, h - topo - atual.current.folga - 90) / (y(n) - y(s) || 1e-9))
+    m.easeTo({ center: [(o + l) / 2, (s + n) / 2], zoom: Math.min(maximo, Math.log2(cabe / 512)), padding: { top: topo + 45, bottom: atual.current.folga, left: 0, right: 0 }, duration: parado ? 0 : 450 })
+  }
   p.comandos.current = {
     centralizar: () => { if (pos) mover(pos, Math.max(mapa.current?.getZoom() ?? 0, 16.5)) },
     mostrar: mover,
+    enquadrar: (ls) => enquadrar(ls, 17),
     centro: () => { const m = mapa.current; const r = m?.getContainer(); const c = m && r ? m.unproject([r.clientWidth / 2, r.clientHeight / 2]) : null; return c ? { lat: c.lat, lon: c.lng } : CENTRO_CDE },
   }
 
@@ -138,7 +153,7 @@ export default function Mapa(p: Props) {
     const l = p.lojas.find((x) => x.id === p.escolhida)
     if (!pronto || !l || l.lat === null || l.lon === null) return
     if (p.destino && pos && !gps.longe) {
-      mapa.current?.fitBounds([[Math.min(pos.lon, l.lon), Math.min(pos.lat, l.lat)], [Math.max(pos.lon, l.lon), Math.max(pos.lat, l.lat)]], { padding: { top: 230, bottom: 150, left: 70, right: 70 }, maxZoom: 18, animate: !parado })
+      enquadrar([{ lat: pos.lat, lon: pos.lon }, { lat: l.lat, lon: l.lon }], 18)
       return
     }
     mover({ lat: l.lat, lon: l.lon }, Math.max(mapa.current?.getZoom() ?? 0, 16.6))

@@ -5,6 +5,7 @@ import { textoDistancia } from '../lib/geo.ts'
 import { comprimirFoto } from '../lib/foto.ts'
 import { converter, formatar, lerPreco, MOEDAS, SIMBOLO, type Moeda } from '../lib/moeda.ts'
 import { normalizar, pontuar } from '../lib/texto.ts'
+import { Placa, Toldo } from '../ui/Fachada.tsx'
 import { Icone } from '../ui/Icone.tsx'
 import { Etiqueta } from '../ui/pecas.tsx'
 
@@ -33,7 +34,10 @@ export function Anotar({ rota }: { rota: Rota }) {
     const moeda = await lerKv<Moeda>('moeda', 'USD')
     const guardado = ignorarRascunho ? null : await lerKv<Rascunho | null>('rascunho', null)
     const precoId = rota.p.get('preco')
-    if (guardado && temAlgo(guardado) && (!precoId || guardado.precoId === precoId)) {
+    // colou um link ou escolheu um produto agora: vale mais que um rascunho de outro produto
+    const pedido = rota.p.get('produto')
+    const outro = pedido ? normalizar(guardado?.produto ?? '') !== normalizar(pedido) : Boolean(rota.p.get('link') && guardado?.link !== rota.p.get('link'))
+    if (guardado && temAlgo(guardado) && !outro && (!precoId || guardado.precoId === precoId)) {
       setR(guardado); setRecuperado(true); setMais(Boolean(guardado.foto || guardado.obs || guardado.variacao)); return
     }
     const antigo = precoId ? await db.precos.get(precoId) : undefined
@@ -50,14 +54,15 @@ export function Anotar({ rota }: { rota: Rota }) {
     setMais(false)
     setR({ ...LIMPO, moeda, lojaId, produto: rota.p.get('produto') ?? '', link: rota.p.get('link') })
   }
-  useEffect(() => { setSalvo(null); void comecar() }, [chave])
+  useEffect(() => { salvando.current = false; setSalvo(null); void comecar() }, [chave])
   useEffect(() => { if (r && !salvo) (r.produto ? campoPreco : campoProduto).current?.focus() }, [r === null, salvo === null])
 
   // rascunho: grava a cada mudança e também quando o app vai para o fundo
   const atual = useRef<Rascunho | null>(null)
+  const salvando = useRef(false) // já virou preço: não pode voltar como rascunho
   atual.current = salvo ? null : r
   useEffect(() => {
-    const guardar = () => { if (atual.current) void gravarKv('rascunho', temAlgo(atual.current) ? atual.current : null) }
+    const guardar = () => { if (atual.current && !salvando.current) void gravarKv('rascunho', temAlgo(atual.current) ? atual.current : null) }
     const t = setTimeout(guardar, 150)
     document.addEventListener('visibilitychange', guardar)
     return () => { clearTimeout(t); guardar(); document.removeEventListener('visibilitychange', guardar) }
@@ -80,14 +85,15 @@ export function Anotar({ rota }: { rota: Rota }) {
     if (!loja) return setErro('Escolha a loja.')
     if (!r.produto.trim()) { campoProduto.current?.focus(); return setErro('Diga qual é o produto.') }
     if (valor === null) { campoPreco.current?.focus(); return setErro(r.preco.trim() ? 'Não entendi esse preço. Exemplo: 1.299,90' : 'Digite o preço.') }
+    salvando.current = true
     try {
       await salvarPreco({ precoId: r.precoId, produto: r.produto, lojaId: loja.id, valor, moeda: r.moeda, variacao: r.variacao, obs: r.obs, foto: r.foto, link: r.link })
       await gravarKv('moeda', r.moeda)
-      atual.current = null
       await gravarKv('rascunho', null)
       if (r.precoId) { d.avisar('Preço atualizado'); return voltar('produtos') }
       setSalvo({ loja, produto: r.produto.trim(), valor, moeda: r.moeda })
     } catch (e) {
+      salvando.current = false
       setErro((e as Error).name === 'QuotaExceededError' ? 'O celular está sem espaço. Libere espaço e toque em Salvar de novo.' : `Não salvou: ${(e as Error).message}`)
     }
   }
@@ -95,11 +101,11 @@ export function Anotar({ rota }: { rota: Rota }) {
   if (salvo)
     return (
       <div className="tela salvo" role="status">
-        <div className="fachada"><strong>{salvo.loja.nome}</strong><Etiqueta valor={salvo.valor} moeda={salvo.moeda} tam="g" colar /></div>
+        <div className="fachada"><Toldo cat={salvo.loja.categoria} n={11} /><strong>{salvo.loja.nome}</strong><Etiqueta valor={salvo.valor} moeda={salvo.moeda} tam="g" colar /></div>
         <h1>Preço anotado</h1>
         <p>{salvo.produto}</p>
         <div className="pilha">
-          <button className="botao" onClick={() => { setSalvo(null); setRecuperado(false); setMais(false); setSugerida(false); setR({ ...LIMPO, moeda: salvo.moeda, lojaId: salvo.loja.id }) }}><Icone nome="mais" tam={20} />Adicionar outro nesta loja</button>
+          <button className="botao" onClick={() => { salvando.current = false; setSalvo(null); setRecuperado(false); setMais(false); setSugerida(false); setR({ ...LIMPO, moeda: salvo.moeda, lojaId: salvo.loja.id }) }}><Icone nome="mais" tam={20} />Adicionar outro nesta loja</button>
           <button className="botao leve" onClick={() => voltar()}>Pronto</button>
         </div>
       </div>
@@ -119,6 +125,7 @@ export function Anotar({ rota }: { rota: Rota }) {
         {erro && <p className="erro" role="alert">{erro}</p>}
         <div className="campo"><span id="r-loja">Loja{sugerida && loja ? ', a mais perto de você' : ''}</span>
           <button type="button" className="escolha" aria-labelledby="r-loja v-loja" onClick={() => setEscolhendo(true)}>
+            {loja && <Placa cat={loja.categoria} />}
             <strong id="v-loja">{loja?.nome ?? 'Escolher loja'}</strong>
             {loja && dist(loja) !== null && <span className="dist">{textoDistancia(dist(loja)!)}</span>}
             <span className="trocar">{loja ? 'Trocar' : 'Escolher'}</span>
@@ -186,7 +193,7 @@ export function EscolherLoja({ perto, aoEscolher, aoFechar }: { perto: Loja[]; a
       <header className="topo busca-topo"><button type="button" className="so-icone" aria-label="Voltar" onClick={aoFechar}><Icone nome="voltar" /></button>
         <input type="search" autoFocus value={q} placeholder="Nome da loja" aria-label="Nome da loja" onChange={(e) => setQ(e.target.value)} /></header>
       <div className="rola">
-        <ul className="lista">{lista.map((l) => <li key={l.id}><button type="button" className="linha-simples" onClick={() => aoEscolher(l)}><span className="corpo"><strong>{l.nome}</strong>{l.endereco && <span className="sub">{l.endereco}</span>}</span>{dist(l) !== null && <span className="dist">{textoDistancia(dist(l)!)}</span>}</button></li>)}</ul>
+        <ul className="lista">{lista.map((l) => <li key={l.id}><button type="button" className="linha-simples" onClick={() => aoEscolher(l)}><Placa cat={l.categoria} /><span className="corpo"><strong>{l.nome}</strong>{l.endereco && <span className="sub">{l.endereco}</span>}</span>{dist(l) !== null && <span className="dist">{textoDistancia(dist(l)!)}</span>}</button></li>)}</ul>
         {!lista.length && <p className="vazio">Não achei essa loja.</p>}
         <button type="button" className="botao leve largo" onClick={() => ir(`editar/nova?nome=${encodeURIComponent(q.trim())}&anotar=1`)}><Icone nome="mais" tam={20} />Cadastrar {q.trim() ? `“${q.trim()}”` : 'loja que falta'}</button>
       </div>

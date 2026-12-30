@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useDados, useMidia } from '../estado.tsx'
 import { gravarKv } from '../lib/db.ts'
 import { baixarMapa, estadoOffline, garantirApp, garantirLojas } from '../lib/offline.ts'
+import { Rua } from '../ui/Fachada.tsx'
 import { Icone } from '../ui/Icone.tsx'
 
 const ehIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
@@ -45,7 +46,9 @@ export function Preparar() {
   if (!comecar)
     return (
       <main className="tela preparar">
-        <h1>Instale antes de baixar</h1>
+        <div className="cena"><Rua cats={['perfumaria', 'eletronicos', 'shopping', 'bebidas']} /></div>
+        <h1>Instale o app no celular</h1>
+        <p>Veja as lojas de Ciudad del Este perto de você, anote preços e compare. Tudo sem internet.</p>
         <p>{ehIphone ? 'No iPhone, o app instalado guarda os dados separado do Safari. Instale primeiro e baixe o mapa já dentro dele.' : 'Instalado, ele abre pelo ícone mesmo sem sinal.'}</p>
         {ehIphone ? (
           <ol className="passos">
@@ -67,6 +70,7 @@ export function Preparar() {
   const linha = (nome: string, p: Passo, det: string) => <li data-passo={p}><span>{nome}</span><span>{p === 'pronto' ? <><Icone nome="certo" tam={20} />pronto</> : p === 'erro' ? 'não baixou' : det}</span></li>
   return (
     <main className="tela preparar">
+      <div className="cena"><Rua cats={['perfumaria', 'eletronicos', 'shopping', 'bebidas']} /></div>
       <h1>{tudo ? 'Pronto para usar sem internet' : 'Baixando para o celular'}</h1>
       {!tudo && <p>Só desta vez. Deixe esta tela aberta.</p>}
       <ul className="baixas">

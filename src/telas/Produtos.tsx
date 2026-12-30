@@ -4,6 +4,7 @@ import { db, type Produto } from '../lib/db.ts'
 import { textoDistancia } from '../lib/geo.ts'
 import { doisTotais } from '../lib/moeda.ts'
 import { normalizar, pontuar } from '../lib/texto.ts'
+import { Vazio } from '../ui/Fachada.tsx'
 import { Icone } from '../ui/Icone.tsx'
 import { Etiqueta, Topo } from '../ui/pecas.tsx'
 import { LinhaPreco } from './PaginaLoja.tsx'
@@ -23,9 +24,10 @@ export function TelaProdutos() {
   }, [q, produtos])
   return (
     <div className="tela aba">
-      <header className="topo"><h1>Produtos</h1></header>
-      <div className="rola">
+      <header className="topo capa"><h1>Produtos</h1>
         {produtos.length > 0 && <div className="busca solta"><Icone nome="buscar" /><input type="search" value={q} placeholder="Buscar produto" aria-label="Buscar produto" onChange={(e) => setQ(e.target.value)} /></div>}
+      </header>
+      <div className="rola">
         <ul className="lista">
           {lista.map((p) => {
             const ps = menor(p.id)
@@ -38,7 +40,7 @@ export function TelaProdutos() {
             )
           })}
         </ul>
-        {!produtos.length && <div className="vazio"><p>Nenhum preço anotado ainda.</p><p>Viu um preço na vitrine? Anote e compare depois.</p><button className="botao" onClick={() => ir('anotar')}>Anotar preço</button></div>}
+        {!produtos.length && <Vazio cats={['perfumaria', 'eletronicos', 'bebidas']} titulo="Nenhum preço anotado ainda"><p>Viu um preço na vitrine? Anote aqui. Quando anotar o mesmo produto em outra loja, o app mostra onde está mais barato.</p><button className="botao" onClick={() => ir('anotar')}><Icone nome="etiqueta" tam={20} />Anotar o primeiro preço</button></Vazio>}
         {produtos.length > 0 && !lista.length && <p className="vazio">Nenhum produto com “{q}”.</p>}
       </div>
     </div>
@@ -83,20 +85,22 @@ export function TelaProduto({ id }: { id: string }) {
     <div className="tela">
       <Topo titulo="Comparar" para="produtos" acao={<button className="so-icone" aria-label="Apagar produto" onClick={apagar}><Icone nome="apagar" /></button>} />
       <div className="rola">
-        {nome === null
+        <section className="painel">{nome === null
           ? <button className="nome-produto" onClick={() => setNome(p.nome)} aria-label={`Mudar o nome: ${p.nome}`}><h2>{p.nome}</h2><Icone nome="editar" tam={20} /></button>
           : <form className="linha-campo" onSubmit={(e) => { e.preventDefault(); void renomear() }}><input autoFocus value={nome} aria-label="Nome do produto" onChange={(e) => setNome(e.target.value)} /><button className="botao">Salvar</button></form>}
         <div className="na-lista">
           <label className="marca"><input type="checkbox" checked={p.naLista} onChange={(e) => mudar({ naLista: e.target.checked })} /><span>Quero comprar</span></label>
           {p.naLista && <div className="passo"><button aria-label="Diminuir quantidade" disabled={p.qtd <= 1} onClick={() => mudar({ qtd: p.qtd - 1 })}><Icone nome="menos" /></button><output aria-label="Quantidade">{p.qtd}</output><button aria-label="Aumentar quantidade" onClick={() => mudar({ qtd: p.qtd + 1 })}><Icone nome="mais" /></button></div>}
         </div>
-        {ps.length > 0 && <h3>{ps.length === 1 ? 'Um preço anotado' : 'Do menor para o maior'}</h3>}
+        </section>
+        {ps.length > 0 && <h3>{ps.length === 1 ? 'Um preço anotado' : 'Do mais barato para o mais caro'}</h3>}
         <ul className="lista">
           {ps.map((x) => {
             const l = porId.get(x.lojaId)
             const d = l ? dist(l) : null
             const aMais = emUsd(x) - emUsd(ps[0]!)
             return <LinhaPreco key={x.id} p={x} titulo={l?.nome ?? 'loja não identificada'}
+              melhor={ps.length > 1 && x.id === ps[0]!.id}
               sub={<span className="sub">{d !== null && <span className="forte">{textoDistancia(d)}</span>}{aMais > 0.005 && <span>US$ {aMais.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} a mais</span>}{p.lojaId === x.lojaId && <span>Vou comprar aqui</span>}</span>}
               acao={<><button className="botao" onClick={() => irLoja(x.lojaId)}><Icone nome="pino" tam={20} />Ver no mapa</button>
                 <button className="botao leve" onClick={() => mudar(p.lojaId === x.lojaId ? { lojaId: null } : { lojaId: x.lojaId, naLista: true })}>{p.lojaId === x.lojaId ? 'Desmarcar loja' : 'Comprar aqui'}</button></>} />

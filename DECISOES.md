@@ -13,5 +13,7 @@
 - **Importar backup** soma ao que existe; itens iguais são trocados pelos do arquivo.
 - **Anotar de novo** o mesmo produto, loja e variação atualiza o preço e guarda o antigo no histórico.
 - **Distância em linha reta.** Sem posição, a ordem é pelo centro do mapa, e o app diz isso.
-- **Nomes de ruas do mapa em Noto Sans**, não Archivo: o mapa precisa da fonte num formato próprio, já pronto para a Noto.
+- **Visual de rua comercial.** Cada loja é uma fachada com toldo listrado, e a cor do toldo diz o tipo: a mesma no pino, na lista e no filtro. Azul é ação, amarelo é só preço.
+- **Shoppings e galerias ficam fora dos grupos numerados**, com nome no mapa, porque servem de referência para se achar.
+- **Nomes do mapa em Archivo**, a mesma fonte do app, desenhados no próprio aparelho.
 - **"Não aparecer em buscadores":** a página leva `noindex`. O `robots.txt` vai junto, mas em `/nome-do-repositorio/` os buscadores não o leem; quem vale é o `noindex`.

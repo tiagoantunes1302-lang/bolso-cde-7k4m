@@ -5,7 +5,8 @@ import { db, type Loja, type Preco } from '../lib/db.ts'
 import { textoDistancia } from '../lib/geo.ts'
 import { situacao } from '../lib/horario.ts'
 import { formatar, type Moeda } from '../lib/moeda.ts'
-import { Icone, IconeCategoria } from './Icone.tsx'
+import { Placa } from './Fachada.tsx'
+import { Icone } from './Icone.tsx'
 
 /** A etiqueta amarela é só para preço. */
 export function Etiqueta({ valor, moeda, tam = 'm', colar }: { valor: number; moeda: Moeda; tam?: 'm' | 'g'; colar?: boolean }) {
@@ -33,7 +34,7 @@ export function Topo({ titulo, acao, para = '' }: { titulo: string; acao?: React
 
 export function Estado({ loja }: { loja: Loja }) {
   const s = situacao(loja.semana)
-  return <span className={s.aberta === null ? 'fraco' : s.aberta ? 'aberta' : 'fechada'}>{s.texto}</span>
+  return <span className={`selo ${s.aberta === null ? 'semhora' : s.aberta ? 'aberta' : 'fechada'}`}>{s.texto}</span>
 }
 
 export function LinhaLoja({ loja, extra, aoTocar }: { loja: Loja; extra?: ReactNode; aoTocar?: () => void }) {
@@ -43,7 +44,7 @@ export function LinhaLoja({ loja, extra, aoTocar }: { loja: Loja; extra?: ReactN
   return (
     <li>
       <button className="linha-loja" onClick={aoTocar ?? (() => irLoja(loja.id))}>
-        <span className={`placa${loja.queroPassar ? ' passar' : ''}`}><IconeCategoria cat={loja.categoria} tam={22} /></span>
+        <Placa cat={loja.categoria} passar={loja.queroPassar} />
         <span className="corpo">
           <strong>{loja.nome}</strong>
           <span className="sub">
@@ -87,8 +88,8 @@ export function useApagarPreco() {
 
 export type Nivel = 'baixo' | 'meio' | 'alto'
 /** Painel que sobe e desce com o dedo. */
-export function Folha({ nivel, setNivel, cabeca, children, alturas, rotulo, chave }: {
-  chave: string;
+export function Folha({ nivel, setNivel, cabeca, children, alturas, rotulo, chave, toldo }: {
+  toldo?: ReactNode;   chave: string;
   nivel: Nivel; setNivel: (n: Nivel) => void; cabeca: ReactNode; children: ReactNode; alturas: Record<Nivel, number>; rotulo: string
 }) {
   const [arrasto, setArrasto] = useState<number | null>(null)
@@ -108,6 +109,7 @@ export function Folha({ nivel, setNivel, cabeca, children, alturas, rotulo, chav
   }
   return (
     <section className={`folha${arrasto !== null ? ' arrastando' : ''}`} style={{ height: h } as CSSProperties} aria-label={rotulo} data-nivel={nivel}>
+      {toldo}
       <div
         className="pega"
         onPointerDown={(e) => { inicio.current = { y: e.clientY, h: alturas[nivel], t: performance.now(), mexeu: false } }}

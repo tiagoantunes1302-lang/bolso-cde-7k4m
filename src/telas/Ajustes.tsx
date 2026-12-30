@@ -51,7 +51,7 @@ export function Ajustes() {
       <Topo titulo="Ajustes" />
       <div className="rola">
         {erro && <p className="erro" role="alert">{erro}</p>}
-        <h3>Sem internet</h3>
+        <h3>Funciona sem internet?</h3>
         <dl className="ficha">
           {linha('Mapa', est ? est.mapa !== 'falta' : undefined)}
           {linha('Lojas', (est?.lojas ?? 0) > 0, `${lojas.length} lojas`)}

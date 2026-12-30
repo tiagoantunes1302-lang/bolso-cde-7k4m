@@ -257,3 +257,37 @@ test('anotar cabe na tela com o teclado aberto', async ({ page }) => {
     expect(b.height).toBeGreaterThanOrEqual(48)
   }
 })
+
+test('buscar um produto mostra as lojas dele na parte livre do mapa', async ({ page }) => {
+  await preparar(page)
+  await anotar(page, { loja: 'Nissei', produto: 'iPhone 17', preco: '1049,90' })
+  await anotar(page, { loja: 'Shopping Paris', produto: 'iPhone 17', preco: '1029' })
+  await aba(page, 'Mapa')
+  await page.getByLabel('Buscar loja').fill('iphone')
+  await expect(page.getByRole('heading', { name: '2 lojas' })).toBeVisible()
+  await page.waitForTimeout(1500)
+  const folha = (await page.locator('.folha').boundingBox())!
+  const { width } = page.viewportSize()!
+  const b = await page.screenshot({ clip: { x: 0, y: 178, width, height: folha.y - 178 }, scale: 'css' })
+  const amarelos = await page.evaluate(async (b64) => {
+    const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob())
+    const g = new OffscreenCanvas(i.width, i.height).getContext('2d')!
+    g.drawImage(i, 0, 0)
+    const d = g.getImageData(0, 0, i.width, i.height).data
+    let n = 0
+    for (let k = 0; k < d.length; k += 4) if (d[k]! > 235 && d[k + 1]! > 190 && d[k + 2]! < 70) n++
+    return n
+  }, b.toString('base64'))
+  expect(amarelos, 'as duas etiquetas de preço inteiras').toBeGreaterThan(1800)
+})
+
+test('link novo vale mais que o rascunho de outro produto', async ({ page }) => {
+  await preparar(page)
+  await page.locator('.abas .anotar-ja').click()
+  await page.getByLabel('Produto', { exact: true }).fill('Relógio Casio')
+  await page.waitForTimeout(400)
+  await page.goto('#/lista')
+  await page.getByLabel('Cole um link').fill('https://www.comprasparaguai.com.br/perfume-lattafa-asad-100ml__998877/')
+  await page.getByRole('button', { name: 'Pôr na lista' }).click()
+  await expect(page.getByLabel('Produto', { exact: true })).toHaveValue('Perfume Lattafa Asad 100ml')
+})

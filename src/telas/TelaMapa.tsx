@@ -6,7 +6,9 @@ import { distanciaM, nomeDirecao, rumo, textoDistancia } from '../lib/geo.ts'
 import { situacao } from '../lib/horario.ts'
 import { pontuar } from '../lib/texto.ts'
 import Mapa, { type Comandos } from '../mapa/Mapa.tsx'
-import { Icone } from '../ui/Icone.tsx'
+import { COR, CURTO } from '../ui/cores.ts'
+import { Toldo } from '../ui/Fachada.tsx'
+import { Icone, IconeCategoria } from '../ui/Icone.tsx'
 import { Etiqueta, Folha, LinhaLoja, type Nivel } from '../ui/pecas.tsx'
 import { CabecaLoja, CorpoLoja } from './PaginaLoja.tsx'
 
@@ -40,7 +42,7 @@ export function TelaMapa({ rota, visivel }: { rota: Rota; visivel: boolean }) {
   useEffect(() => { if (visivel) setNivel(rota.nome === 'ir' || (rota.nome === 'mapa' && !busca) ? 'baixo' : 'meio') }, [rota.nome, rota.id, visivel])
   useEffect(() => { if (q) setNivel((n) => (n === 'baixo' ? 'meio' : n)); setQuantas(30) }, [q])
   useEffect(() => { if (indo) setSeguindo(false) }, [indo?.id])
-  const alturas = { baixo: indo ? 96 : loja ? 116 : 104, meio: Math.round(H * 0.45), alto: H - 64 - 12 }
+  const alturas = { baixo: indo ? 108 : loja ? 128 : 116, meio: Math.round(H * 0.45), alto: H - 64 - 12 }
 
   const achados = useMemo(() => {
     const nota = new Map<string, number>()
@@ -65,6 +67,15 @@ export function TelaMapa({ rota, visivel }: { rota: Rota; visivel: boolean }) {
     // nome certo primeiro; entre parecidas, a mais perto
     return q ? d.toSorted((a, b) => Math.floor(achados.nota.get(b.id)! / 15) - Math.floor(achados.nota.get(a.id)! / 15)) : d
   }, [achados, referencia, q])
+
+  // buscou: traz as melhores respostas para a parte do mapa que a folha não cobre
+  useEffect(() => {
+    if (!q || r.nome !== 'mapa') return
+    const alvo = ordenadas.slice(0, 5).flatMap((l) => (l.lat !== null && l.lon !== null ? [{ lat: l.lat, lon: l.lon }] : []))
+    if (!alvo.length) return
+    const t = setTimeout(() => { setSeguindo(false); comandos.current?.enquadrar(alvo) }, 350)
+    return () => clearTimeout(t)
+  }, [q, r.nome])
 
   const doPonto = r.nome === 'ponto' ? porDistancia(r.id.split('|').flatMap((i) => porId.get(i) ?? []), referencia) : null
   const filtrado = Boolean(q || abertas || passar || meus || cat)
@@ -117,15 +128,16 @@ export function TelaMapa({ rota, visivel }: { rota: Rota; visivel: boolean }) {
             {busca && <button className="so-icone" aria-label="Limpar busca" onClick={() => setBusca('')}><Icone nome="fechar" /></button>}
             <button className="so-icone" aria-label="Ajustes" onClick={() => ir('ajustes')}><Icone nome="ajustes" /></button>
           </div>
-          <div className="filtros" role="group" aria-label="Filtros">
-            <button aria-pressed={abertas} onClick={() => { setAbertas(!abertas); if (!abertas) avisar(`Só ${comHorario} lojas informam horário. As outras ficam escondidas neste filtro.`) }}>Abertas agora</button>
-            <button aria-pressed={passar} onClick={() => setPassar(!passar)}>Quero passar</button>
-            <button aria-pressed={meus} onClick={() => setMeus(!meus)}>Com meus produtos</button>
-            <select aria-label="Categoria" className={cat ? 'ligado' : ''} value={cat} onChange={(e) => setCat(e.target.value as Categoria | '')}>
-              <option value="">Categoria</option>
-              {Object.entries(CATEGORIAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+          {!loja && <><div className="filtros" role="group" aria-label="Filtros">
+            <button aria-pressed={abertas} onClick={() => { setAbertas(!abertas); if (!abertas) avisar(`Só ${comHorario} lojas informam horário. As outras ficam escondidas neste filtro.`) }}><Icone nome="relogio" tam={20} />Abertas agora</button>
+            <button aria-pressed={passar} onClick={() => setPassar(!passar)}><Icone nome="passar" tam={20} />Quero passar</button>
+            <button aria-pressed={meus} onClick={() => setMeus(!meus)}><Icone nome="etiqueta" tam={20} />Com meus produtos</button>
           </div>
+          <div className="filtros tipos" role="group" aria-label="Tipo de loja">
+            {(Object.keys(CATEGORIAS) as Categoria[]).toSorted((a, b) => Number(b === cat) - Number(a === cat)).map((k) => (
+              <button key={k} aria-pressed={cat === k} style={{ '--c': COR[k] } as React.CSSProperties} onClick={(e) => { setCat(cat === k ? '' : k); e.currentTarget.parentElement!.scrollTo({ left: 0 }) }}><IconeCategoria cat={k} tam={20} />{CURTO[k]}</button>
+            ))}
+          </div></>}
           <RecadoGps />
         </div>
       )}
@@ -134,7 +146,7 @@ export function TelaMapa({ rota, visivel }: { rota: Rota; visivel: boolean }) {
         <>
           <button className={`mira${seguindo && porPerto ? ' ligada' : ''}`} aria-label="Centralizar em mim" onClick={centralizar}><Icone nome="mira" /></button>
           <span className="credito">© OpenStreetMap</span>
-          <Folha chave={r.id} nivel={nivel} setNivel={setNivel} alturas={alturas} rotulo={loja ? loja.nome : 'Lojas'} cabeca={
+          <Folha toldo={loja ? <Toldo cat={loja.categoria} n={15} /> : undefined} chave={r.id} nivel={nivel} setNivel={setNivel} alturas={alturas} rotulo={loja ? loja.nome : 'Lojas'} cabeca={
             loja ? <div className="com-fechar"><CabecaLoja loja={loja} /><button className="so-icone" aria-label="Fechar loja" onClick={() => voltar()}><Icone nome="fechar" /></button></div>
             : doPonto ? <div className="com-fechar"><div className="cabeca-loja"><h2>{doPonto.length} lojas neste ponto</h2></div><button className="so-icone" aria-label="Fechar lista" onClick={() => voltar()}><Icone nome="fechar" /></button></div>
             : <div className="cabeca-loja"><h2>{filtrado ? `${ordenadas.length} ${ordenadas.length === 1 ? 'loja' : 'lojas'}` : porPerto ? 'Mais perto de você' : 'Perto do centro do mapa'}</h2></div>

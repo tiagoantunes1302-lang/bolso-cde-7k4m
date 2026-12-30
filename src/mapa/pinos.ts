@@ -1,6 +1,7 @@
 import type { Map as Mapa } from 'maplibre-gl'
 import { CATEGORIAS, type Categoria } from '../lib/categorias.ts'
-import { ICONE_CATEGORIA, ICONES } from '../ui/Icone.tsx'
+import { COR } from '../ui/cores.ts'
+import { ICONE_CATEGORIA } from '../ui/Icone.tsx'
 
 const R = 3 // pixels por ponto: nítido em qualquer celular
 type No = [string, Record<string, string | number | undefined>]
@@ -31,31 +32,43 @@ function tela(l: number, a: number) {
 }
 const dados = (g: CanvasRenderingContext2D) => g.getImageData(0, 0, g.canvas.width, g.canvas.height)
 
-/** Placa quadrada com ponta: lembra a placa de fachada, e não o alfinete de sempre. */
+/** Fachadinha com toldo listrado na cor da categoria; a ponta marca o lugar. */
 function pino(cat: Categoria, estado: string, escuro: boolean): ImageData {
-  const lado = estado === 'normal' ? 26 : estado === 'escolhida' ? 38 : 31
-  const g = tela(lado + 4, lado + 10)
-  const tinta = '#14213D'
-  const [fundo, traco, borda] =
-    estado === 'passar' ? (escuro ? ['#8FB0FF', '#0B1220', '#0B1220'] : ['#1D4ED8', '#fff', '#fff'])
-    : estado === 'escolhida' ? (escuro ? ['#fff', tinta, '#0B1220'] : [tinta, '#fff', '#fff'])
-    : escuro ? ['#22304B', '#DCE5F2', '#0B1220'] : ['#fff', tinta, '#5B6B86']
+  const l = estado === 'normal' ? 34 : estado === 'escolhida' ? 50 : 40
+  const g = tela(l + 8, l + 14)
+  const cor = COR[cat]
+  const m = l / 2 + 4
+  const base = l + 4
+  const passar = estado === 'passar'
+  const corpo = passar ? '#0B57E3' : escuro ? '#F4F7FF' : '#fff'
   const p = new Path2D()
-  const m = lado / 2 + 2
-  p.moveTo(6, 2); p.lineTo(lado - 2, 2); p.arcTo(lado + 2, 2, lado + 2, 6, 4); p.lineTo(lado + 2, lado - 2); p.arcTo(lado + 2, lado + 2, lado - 2, lado + 2, 4)
-  p.lineTo(m + 5, lado + 2); p.lineTo(m, lado + 8); p.lineTo(m - 5, lado + 2)
-  p.lineTo(6, lado + 2); p.arcTo(2, lado + 2, 2, lado - 2, 4); p.lineTo(2, 6); p.arcTo(2, 2, 6, 2, 4); p.closePath()
+  p.moveTo(4, 8); p.lineTo(l + 4, 8); p.lineTo(l + 4, base - 6); p.arcTo(l + 4, base, l - 2, base, 6)
+  p.lineTo(m + 6, base); p.lineTo(m, base + 8); p.lineTo(m - 6, base); p.lineTo(10, base); p.arcTo(4, base, 4, base - 6, 6); p.closePath()
+  g.save()
+  g.shadowColor = 'rgba(16,32,74,.38)'; g.shadowBlur = 4 * R; g.shadowOffsetY = 1.5 * R
+  g.fillStyle = corpo; g.fill(p)
+  g.restore()
   g.lineJoin = 'round'
-  g.lineWidth = estado === 'normal' ? 2.4 : 3
-  g.strokeStyle = borda!
-  g.stroke(p)
-  g.fillStyle = fundo!
-  g.fill(p)
-  const e = (lado * 0.66) / 24
-  g.translate(m - 12 * e, m - 12 * e)
+  if (estado === 'escolhida') { g.strokeStyle = '#10204A'; g.lineWidth = 3; g.stroke(p); g.fillStyle = corpo; g.fill(p) }
+  // toldo: cinco faixas com a barra em ondas
+  const larg = l + 4
+  const faixa = larg / 5
+  const alto = l * 0.24
+  for (let k = 0; k < 5; k++) {
+    g.fillStyle = k % 2 ? '#fff' : cor
+    g.beginPath()
+    if (k === 0 || k === 4) g.roundRect(2 + k * faixa, 3, faixa, alto + 1, k ? [0, 4, 0, 0] : [4, 0, 0, 0])
+    else g.rect(2 + k * faixa, 3, faixa, alto + 1)
+    g.fill()
+    g.beginPath(); g.arc(2 + (k + 0.5) * faixa, 3 + alto, faixa / 2, 0, Math.PI); g.fill()
+  }
+  g.strokeStyle = cor; g.lineWidth = 1; g.beginPath(); g.moveTo(5, 3.5); g.lineTo(l + 3, 3.5); g.stroke()
+  const topo = 3 + alto + faixa / 2
+  const e = ((base - topo) * 0.88) / 24
+  g.translate(m - 12 * e, (topo + base) / 2 - 12 * e)
   g.scale(e, e)
-  g.strokeStyle = traco!
-  g.lineWidth = 2.1
+  g.strokeStyle = passar ? '#fff' : cor
+  g.lineWidth = 2.4
   g.lineCap = 'round'
   for (const no of ICONE_CATEGORIA[cat] as No[]) g.stroke(caminho(no))
   return dados(g)
@@ -65,19 +78,19 @@ function etiqueta(): ImageData {
   const g = tela(40, 24)
   const p = new Path2D('M10 1H39V23H1V10Z')
   g.fillStyle = '#FFD21F'; g.fill(p)
-  g.strokeStyle = '#14213D'; g.lineWidth = 1.5; g.lineJoin = 'round'; g.stroke(p)
-  g.fillStyle = '#14213D'; g.beginPath(); g.arc(9.5, 12, 2, 0, 7); g.fill()
+  g.strokeStyle = '#10204A'; g.lineWidth = 1.5; g.lineJoin = 'round'; g.stroke(p)
+  g.fillStyle = '#10204A'; g.beginPath(); g.arc(9.5, 12, 2, 0, 7); g.fill()
   return dados(g)
 }
 
 function eu(comRumo: boolean): ImageData {
   const g = tela(56, 56)
   if (comRumo) {
-    g.fillStyle = 'rgba(29,78,216,.35)'
+    g.fillStyle = 'rgba(11,87,227,.35)'
     g.beginPath(); g.moveTo(28, 28); g.arc(28, 28, 27, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); g.closePath(); g.fill()
   }
   g.fillStyle = '#fff'; g.beginPath(); g.arc(28, 28, 11, 0, 7); g.fill()
-  g.fillStyle = '#1D4ED8'; g.beginPath(); g.arc(28, 28, 8, 0, 7); g.fill()
+  g.fillStyle = '#0B57E3'; g.beginPath(); g.arc(28, 28, 8, 0, 7); g.fill()
   g.strokeStyle = 'rgba(20,33,61,.45)'; g.lineWidth = 1; g.beginPath(); g.arc(28, 28, 11.5, 0, 7); g.stroke()
   return dados(g)
 }
@@ -90,4 +103,3 @@ export function porImagens(mapa: Mapa, escuro: boolean) {
   por('eu', eu(false))
   por('eu-rumo', eu(true))
 }
-export { ICONES }

@@ -52,7 +52,7 @@ export function App() {
   }, [rota, compartilhado])
   if (!preparado) return <Preparar />
   const cheia = TELA_CHEIA.includes(rota.nome)
-  const aba = (nome: string, rotulo: string, icone: NomeIcone, ativa: boolean) => <button key={nome} aria-current={ativa ? 'page' : undefined} onClick={() => ir(nome)}><Icone nome={icone} />{rotulo}</button>
+  const aba = (nome: string, rotulo: string, icone: NomeIcone, ativa: boolean) => <button key={nome} aria-current={ativa ? 'page' : undefined} onClick={() => ir(nome)}><i><Icone nome={icone} /></i>{rotulo}</button>
   return (
     <div className={`app${cheia ? ' cheia' : ''}`}>
       <main>
@@ -66,7 +66,7 @@ export function App() {
           {aba('', 'Mapa', 'mapa', noMapa)}
           {aba('produtos', 'Produtos', 'etiqueta', rota.nome === 'produtos' || rota.nome === 'produto')}
           {aba('lista', 'Minha lista', 'lista', rota.nome === 'lista')}
-          <button className="anotar-ja" onClick={() => ir(rota.nome === 'loja' || rota.nome === 'ir' ? `anotar?loja=${encodeURIComponent(rota.id)}` : 'anotar')}><Icone nome="mais" />Anotar</button>
+          <button className="anotar-ja" onClick={() => ir(rota.nome === 'loja' || rota.nome === 'ir' ? `anotar?loja=${encodeURIComponent(rota.id)}` : 'anotar')}><Icone nome="mais" />Anotar preço</button>
         </nav>
       )}
     </div>

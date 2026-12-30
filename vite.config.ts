@@ -25,7 +25,7 @@ export default defineConfig({
       manifest: {
         id: base, start_url: base, scope: base, lang: 'pt-BR', dir: 'ltr',
         name: 'Bolso CDE', short_name: 'Bolso CDE', description: 'Lojas e preços de Ciudad del Este, sem internet.',
-        display: 'standalone', orientation: 'portrait', background_color: '#F1F4F6', theme_color: '#14213D',
+        display: 'standalone', orientation: 'portrait', background_color: '#12265C', theme_color: '#12265C',
         icons: [
           { src: 'icones/192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icones/512.png', sizes: '512x512', type: 'image/png' },
@@ -34,7 +34,7 @@ export default defineConfig({
         share_target: { action: base, method: 'GET', params: { title: 'titulo', text: 'texto', url: 'link' } },
       },
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,woff2,png,svg,pbf,json}'],
+        globPatterns: ['**/*.{js,mjs,css,html,woff2,png,svg,json}'],
         maximumFileSizeToCacheInBytes: 6e6,
         navigateFallback: `${base}index.html`,
         ignoreURLParametersMatching: [/^titulo$/, /^texto$/, /^link$/],
