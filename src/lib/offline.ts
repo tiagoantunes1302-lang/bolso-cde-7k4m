@@ -41,8 +41,18 @@ export async function garantirLojas(): Promise<void> {
 /** Espera o app inteiro ficar guardado pelo service worker. */
 export async function garantirApp(): Promise<void> {
   if (!('serviceWorker' in navigator)) throw new Error('Este navegador não guarda apps para usar sem internet. Use o Chrome ou o Safari.')
-  const limite = new Promise<never>((_, erro) => setTimeout(() => erro(new Error('O app demorou para ser guardado. Tente de novo.')), 90_000))
-  await Promise.race([navigator.serviceWorker.ready, limite])
+  const fim = Date.now() + 90_000
+  const pausa = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
+  // um arquivo que falha derruba a gravação inteira, e o navegador não tenta de novo sozinho
+  while (Date.now() < fim) {
+    const reg = await navigator.serviceWorker.register(`${RAIZ}sw.js`, { scope: RAIZ }).catch(() => null)
+    if (reg?.active) return
+    const w = reg?.installing ?? reg?.waiting
+    if (w) await Promise.race([pausa(fim - Date.now()), new Promise<void>((ok) => { const ver = () => { if (w.state === 'activated' || w.state === 'redundant') ok() }; w.addEventListener('statechange', ver); ver() })])
+    if (w?.state === 'activated') return
+    await pausa(2000)
+  }
+  throw new Error('O app não terminou de ser guardado. Confira a internet e tente de novo.')
 }
 
 export interface EstadoOffline { app: boolean; lojas: number; mapa: 'pronto' | 'velho' | 'falta' }
