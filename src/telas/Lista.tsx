@@ -7,9 +7,9 @@ import { linhasDe, reconhecer } from '../lib/links.ts'
 import { doisTotais, formatar } from '../lib/moeda.ts'
 import { normalizar, novoId, pontuar } from '../lib/texto.ts'
 import { imposto, lojaUnica, roteiro, tamanhoCaminho, textoLista } from '../lib/viagem.ts'
-import { Placa, Vazio } from '../ui/Fachada.tsx'
+import { Vazio } from '../ui/Fachada.tsx'
 import { Icone } from '../ui/Icone.tsx'
-import { Estado, Etiqueta } from '../ui/pecas.tsx'
+import { MarcaLoja, Estado, Etiqueta } from '../ui/pecas.tsx'
 import { Retrato } from '../ui/Retrato.tsx'
 import { useCompartilhar, useConta } from '../ui/viagem.tsx'
 
@@ -215,7 +215,7 @@ function ParteLojas() {
             <li key={l.id} className={`parada${l.visitada ? ' comprado' : ''}`}>
               <label className="caixa"><input type="checkbox" checked={l.visitada} aria-label={`Já passei em ${l.nome}`} onChange={(e) => mudarLoja(l.id, { visitada: e.target.checked })} /></label>
               <button className="linha-simples" onClick={() => irLoja(l.id)}>
-                <Placa cat={l.categoria} passar />
+                <MarcaLoja loja={l} />
                 <span className="corpo"><strong>{l.nome}</strong><span className="sub">{dist(l) !== null && <span className="forte">{textoDistancia(dist(l)!)}</span>}{l.lat === null ? <span>Sem local confirmado</span> : <Estado loja={l} />}</span>
                   {aqui.slice(0, 4).map((x) => <span className="motivo" key={x.id}>{nomes.get(x.produtoId)?.nome} <Etiqueta valor={x.valor} moeda={x.moeda} /></span>)}
                 </span>

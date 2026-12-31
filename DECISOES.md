@@ -44,3 +44,4 @@
 
 - `src/lib/inspiracao.ts` liga cada perfume ao original, com o grau de certeza: "Inspirado em", "Talvez inspirado em" (pouca evidência) e "Lembra" (não é cópia conhecida). Vem de avaliações e lojas, não das marcas.
 - O original aparece ao lado dos inspirados nele, na página do perfume e em Produtos, "Inspirados em". O app aponta a loja onde dá para sentir pelo menos dois juntos.
+- Mapa e listas de lojas: a loja com preço meu mostra a foto do produto da etiqueta; as outras seguem com a fachadinha. A borda do pino mantém a cor do tipo da loja.

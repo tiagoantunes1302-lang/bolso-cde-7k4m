@@ -360,3 +360,7 @@ button.painel { border-radius: var(--r); padding: 10px 14px; }
 .juntos { margin-top: 12px; border-top: 1px solid var(--risco); }
 .juntos + .juntos { margin-top: 0; }
 .juntos > svg:first-child { color: var(--azul); }
+
+/* na lista de lojas, a foto do meu produto entra no lugar da fachadinha */
+.retrato.da-loja { width: 52px; height: 52px; border-radius: 10px; }
+.retrato.da-loja.passar { outline: 3px solid var(--azul); outline-offset: -1px; }

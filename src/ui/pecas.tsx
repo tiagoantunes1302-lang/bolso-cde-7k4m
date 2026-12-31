@@ -7,6 +7,7 @@ import { situacao } from '../lib/horario.ts'
 import { formatar, type Moeda } from '../lib/moeda.ts'
 import { PAREI } from '../lib/viagem.ts'
 import { Placa } from './Fachada.tsx'
+import { fotoPronta } from './retratos.ts'
 import { Icone } from './Icone.tsx'
 
 /** A etiqueta amarela é só para preço. */
@@ -38,14 +39,23 @@ export function Estado({ loja }: { loja: Loja }) {
   return <span className={`selo ${s.aberta === null ? 'semhora' : s.breve ? 'breve' : s.aberta ? 'aberta' : 'fechada'}`}>{s.texto}</span>
 }
 
-export function LinhaLoja({ loja, extra, aoTocar }: { loja: Loja; extra?: ReactNode; aoTocar?: () => void }) {
+/** O que marca a loja nas listas: a foto do meu produto mais barato nela ou, sem foto, a fachadinha. */
+export function MarcaLoja({ loja, produtoId }: { loja: Loja; produtoId?: string }) {
+  const { produtos, precosDaLoja, emUsd } = useDados()
+  const x = (precosDaLoja.get(loja.id) ?? []).filter((q) => !produtoId || q.produtoId === produtoId).toSorted((a, b) => emUsd(a) - emUsd(b))[0]
+  const p = x && produtos.find((q) => q.id === x.produtoId)
+  const foto = p && fotoPronta(p)
+  return foto ? <img className={`retrato da-loja${loja.queroPassar ? ' passar' : ''}`} src={foto} alt="" /> : <Placa cat={loja.categoria} passar={loja.queroPassar} />
+}
+
+export function LinhaLoja({ loja, extra, produtoId, aoTocar }: { loja: Loja; produtoId?: string; extra?: ReactNode; aoTocar?: () => void }) {
   const { dist, precosDaLoja } = useDados()
   const d = dist(loja)
   const n = new Set((precosDaLoja.get(loja.id) ?? []).map((p) => p.produtoId)).size
   return (
     <li>
       <button className="linha-loja" onClick={aoTocar ?? (() => irLoja(loja.id))}>
-        <Placa cat={loja.categoria} passar={loja.queroPassar} />
+        <MarcaLoja loja={loja} produtoId={produtoId} />
         <span className="corpo">
           <strong>{loja.nome}{loja.favorita && <span className="fav"><Icone nome="estrela" tam={16} /><span className="escondido">favorita</span></span>}</strong>
           <span className="sub">

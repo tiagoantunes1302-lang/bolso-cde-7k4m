@@ -10,7 +10,8 @@ import { PAREI } from '../lib/viagem.ts'
 import { formatar } from '../lib/moeda.ts'
 import { FonteLocal } from '../lib/offline.ts'
 import { estilo, VAZIO } from './estilo.ts'
-import { porImagens } from './pinos.ts'
+import { pinoComFoto, porImagens } from './pinos.ts'
+import { fotoPronta } from '../ui/retratos.ts'
 
 setWorkerUrl(trabalhador)
 const protocolo = new Protocol()
@@ -25,10 +26,11 @@ interface Props {
 const pontos = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features })
 
 export default function Mapa(p: Props) {
-  const { gps, setCentro, precosDaLoja, emUsd } = useDados()
+  const { gps, setCentro, produtos, precosDaLoja, emUsd } = useDados()
   const caixa = useRef<HTMLDivElement>(null)
   const mapa = useRef<MapLibre | null>(null)
   const [pronto, setPronto] = useState(0)
+  const [fotos, setFotos] = useState(0)
   const [erro, setErro] = useState(false)
   const escuro = useMidia('(prefers-color-scheme: dark)')
   const parado = useMidia('(prefers-reduced-motion: reduce)')
@@ -95,6 +97,7 @@ export default function Mapa(p: Props) {
     const comuns: GeoJSON.Feature[] = []
     const marcos: GeoJSON.Feature[] = [] // shoppings e galerias não entram em grupo: servem de referência
     const minhas: GeoJSON.Feature[] = []
+    const porProduto = new Map(produtos.map((x) => [x.id, x]))
     for (const l of p.lojas) {
       if (l.lat === null || l.lon === null || (p.marcando && l.id === p.escolhida)) continue
       const ps = precosDaLoja.get(l.id) ?? []
@@ -104,15 +107,22 @@ export default function Mapa(p: Props) {
       const buscados = p.achados.get(l.id) // na busca por produto, a etiqueta é a do produto buscado
       const menor = (buscados ? ps.filter((x) => buscados.includes(x.produtoId)) : ps).toSorted((a, b) => emUsd(a) - emUsd(b))[0]
       const outros = buscados ? 0 : new Set(ps.map((x) => x.produtoId)).size - 1
+      const estado = escolhida ? 'escolhida' : l.queroPassar ? 'passar' : 'normal'
+      // a foto é a do produto que está na etiqueta de preço
+      const produto = menor && porProduto.get(menor.produtoId)
+      const url = produto && fotoPronta(produto)
+      const minha = menor?.fotoId
+      const comFoto = url ? pinoComFoto(m, url, l.categoria, estado, () => fetch(url).then((x) => x.blob()), () => setFotos((n) => n + 1))
+        : minha ? pinoComFoto(m, minha, l.categoria, estado, () => db.fotos.get(minha).then((x) => x?.blob), () => setFotos((n) => n + 1)) : undefined
       minhas.push(f({
-        estado: escolhida ? 'escolhida' : l.queroPassar ? 'passar' : 'normal', peso: escolhida ? 3 : ps.length ? 2 : 1,
+        estado, pino: comFoto ?? `pino-${l.categoria}-${estado}`, altura: comFoto ? `foto-${estado}` : estado, peso: escolhida ? 3 : ps.length ? 2 : 1,
         preco: menor ? `${formatar(menor.valor, menor.moeda)}${outros > 0 ? ` +${outros}` : ''}` : '',
       }))
     }
     ;(m.getSource('lojas') as GeoJSONSource | undefined)?.setData(pontos(comuns))
     ;(m.getSource('marcos') as GeoJSONSource | undefined)?.setData(pontos(marcos))
     ;(m.getSource('minhas') as GeoJSONSource | undefined)?.setData(pontos(minhas))
-  }, [pronto, p.lojas, p.escolhida, p.marcando, p.achados, precosDaLoja, emUsd])
+  }, [pronto, fotos, p.lojas, p.escolhida, p.marcando, p.achados, produtos, precosDaLoja, emUsd])
 
   useEffect(() => {
     const m = mapa.current

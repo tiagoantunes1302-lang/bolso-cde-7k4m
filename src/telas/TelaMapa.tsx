@@ -94,7 +94,7 @@ export function TelaMapa({ rota, visivel }: { rota: Rota; visivel: boolean }) {
   const linha = (l: Loja) => {
     const motivos = achados.porque.get(l.id)
     return (
-      <LinhaLoja key={l.id} loja={l} extra={motivos?.slice(0, 3).map((id) => {
+      <LinhaLoja key={l.id} loja={l} produtoId={motivos?.[0]} extra={motivos?.slice(0, 3).map((id) => {
         const p = precosDaLoja.get(l.id)!.filter((x) => x.produtoId === id).toSorted((a, b) => emUsd(a) - emUsd(b))[0]!
         return <span key={id} className="motivo">{nomeProduto(id)} <Etiqueta valor={p.valor} moeda={p.moeda} /></span>
       })} />

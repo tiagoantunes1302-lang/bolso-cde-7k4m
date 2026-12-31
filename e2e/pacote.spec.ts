@@ -44,6 +44,13 @@ test('perfumes dos prints em celular novo: Star Company no mapa, com horário e 
   await expect(page.locator('.total .grande')).toContainText('US$ 750,39')
   await expect(page.locator('.ficha', { hasText: 'Star Company' })).toContainText('US$ 358,50') // no empate, a loja com mais coisas
 
+  // no mapa e na lista de lojas, a foto do perfume no lugar da fachadinha
+  await aba(page, 'Mapa')
+  await page.getByPlaceholder('Loja, categoria ou produto').fill('the kingdom')
+  const daLoja = page.locator('.linha-loja img.da-loja')
+  await expect(daLoja).toHaveCount(5)
+  await expect.poll(() => daLoja.evaluateAll((l) => (l as HTMLImageElement[]).every((i) => i.naturalWidth > 100 && i.src.includes('kingdom')))).toBe(true)
+
   await page.goto('#/loja/' + encodeURIComponent('cp:star'))
   await expect(page.getByRole('heading', { name: 'Star Company' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/595993085626')

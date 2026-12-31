@@ -74,6 +74,44 @@ function pino(cat: Categoria, estado: string, escuro: boolean): ImageData {
   return dados(g)
 }
 
+/** Cartão com a foto do produto. A borda diz se quero passar, se está escolhida ou o tipo da loja. */
+function pinoFoto(foto: ImageBitmap, cat: Categoria, estado: string): ImageData {
+  const l = estado === 'normal' ? 46 : estado === 'escolhida' ? 60 : 50
+  const g = tela(l + 8, l + 14)
+  const m = l / 2 + 4
+  const base = l + 4
+  const p = new Path2D()
+  p.moveTo(m, base + 8); p.lineTo(m - 7, base); p.arcTo(4, base, 4, 4, 9); p.arcTo(4, 4, l + 4, 4, 9); p.arcTo(l + 4, 4, l + 4, base, 9); p.arcTo(l + 4, base, m, base, 9); p.lineTo(m + 7, base); p.closePath()
+  g.save()
+  g.shadowColor = 'rgba(16,32,74,.45)'; g.shadowBlur = 4 * R; g.shadowOffsetY = 1.5 * R
+  g.fillStyle = estado === 'passar' ? '#0B57E3' : estado === 'escolhida' ? '#10204A' : COR[cat]; g.fill(p)
+  g.restore()
+  const b = estado === 'normal' ? 2.5 : 3.5
+  const lado = l - 2 * b
+  g.beginPath(); g.roundRect(4 + b, 4 + b, lado, lado, 7); g.fillStyle = '#fff'; g.fill(); g.clip()
+  // a foto inteira cabe no quadrado, mesmo a que eu tirei em pé
+  const e = Math.min(lado / foto.width, lado / foto.height)
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(foto, m - (foto.width * e) / 2, 4 + l / 2 - (foto.height * e) / 2, foto.width * e, foto.height * e)
+  return dados(g)
+}
+
+const fotos = new Map<string, ImageBitmap | null>()
+/** Nome da imagem do pino com foto, ou nada enquanto ela não carregou. `ler` só roda uma vez por foto. */
+export function pinoComFoto(mapa: Mapa, chave: string, cat: Categoria, estado: string, ler: () => Promise<Blob | undefined>, chegou: () => void): string | undefined {
+  const f = fotos.get(chave)
+  if (f) {
+    const id = `foto-${chave}-${cat}-${estado}`
+    if (!mapa.hasImage(id)) mapa.addImage(id, pinoFoto(f, cat, estado), { pixelRatio: R })
+    return id
+  }
+  if (f === undefined) {
+    fotos.set(chave, null)
+    ler().then((b) => b && createImageBitmap(b)).then((i) => { if (i) { fotos.set(chave, i); chegou() } }, () => fotos.delete(chave))
+  }
+  return undefined
+}
+
 function etiqueta(): ImageData {
   const g = tela(40, 24)
   const p = new Path2D('M10 1H39V23H1V10Z')
