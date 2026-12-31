@@ -7,15 +7,15 @@ import { fazerConta, type Dinheiro } from '../lib/viagem.ts'
 
 /** A lista de compras com a conta feita: a mesma em Minha lista e em Viagem. */
 export function useConta() {
-  const { produtos, precosDoProduto, emUsd, cotacao } = useDados()
+  const { produtos, precosDoProduto, precosDaLoja, emUsd, cotacao } = useDados()
   return useMemo(() => {
     const itens = produtos.filter((p) => p.naLista).toSorted((a, b) => Number(a.comprado) - Number(b.comprado) || a.criadoEm - b.criadoEm)
     const precoDe = (p: Produto): Preco | undefined => {
-      const ps = (precosDoProduto.get(p.id) ?? []).toSorted((a, b) => emUsd(a) - emUsd(b))
+      const ps = (precosDoProduto.get(p.id) ?? []).toSorted((a, b) => emUsd(a) - emUsd(b) || precosDaLoja.get(b.lojaId)!.length - precosDaLoja.get(a.lojaId)!.length)
       return (p.lojaId && ps.find((x) => x.lojaId === p.lojaId)) || ps[0]
     }
     return { itens, precoDe, conta: fazerConta(itens, precoDe, cotacao) }
-  }, [produtos, precosDoProduto, emUsd, cotacao])
+  }, [produtos, precosDoProduto, precosDaLoja, emUsd, cotacao])
 }
 
 /** Valor em dinheiro que se guarda enquanto digita. */
@@ -44,7 +44,7 @@ export function CampoValor({ rotulo, valor, aoSalvar, moedas = MOEDAS }: { rotul
 export function useSemBackup(): number {
   const { precos, kv } = useDados()
   const em = (kv.get('ultimoBackup') as number | undefined) ?? 0
-  return precos.filter((p) => p.em > em).length
+  return precos.filter((p) => !p.origem && p.em > em).length
 }
 export function useFazerBackup() {
   const { avisar } = useDados()

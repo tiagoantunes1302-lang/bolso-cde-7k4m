@@ -1,0 +1,40 @@
+import { aba, anotar, expect, mapaPronto, preparar, reabrirOffline, test } from './base.ts'
+
+test('perfumes dos prints: entram uma vez, sem mexer no que é meu, e abrem sem rede', async ({ page, context }) => {
+  // celular que já usava o app: tem uma Nissei com o Aether anotado por mim
+  await preparar(page)
+  await anotar(page, { loja: 'Nissei', produto: 'French Avenue Aether Extrait 100 ml', preco: '25' })
+  await page.evaluate(() => new Promise<void>((ok) => { const r = indexedDB.open('cde-bolso'); r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); t.objectStore('kv').delete('pacotes'); t.oncomplete = () => { r.result.close(); ok() } } }))
+  await page.reload()
+  await expect(page.getByText(/12 perfumes e \d+ preços entraram/)).toBeVisible()
+  await aba(page, 'Produtos')
+  await expect(page.locator('.aba .linha-simples')).toHaveCount(12)
+  await page.locator('.aba .linha-simples', { hasText: 'Aether' }).click()
+  const linhas = page.locator('.linha-preco')
+  await expect(linhas).toHaveCount(9)
+  await expect(linhas.first()).toContainText('Nissei')
+  await expect(linhas.first()).toContainText('Anotado por mim')
+  await expect(linhas.nth(1)).toContainText('Compras Paraguai')
+  // apagado por mim não volta
+  await page.getByRole('button', { name: 'Apagar produto' }).click()
+  const p = await reabrirOffline(context, page, '')
+  await mapaPronto(p)
+  await aba(p, 'Produtos')
+  await expect(p.locator('.aba .linha-simples')).toHaveCount(11)
+  await expect(p.locator('.abas .ponto')).toHaveCount(0)
+})
+
+test('perfumes dos prints em celular novo: Star Company no mapa, com horário e WhatsApp', async ({ page }) => {
+  await preparar(page, true)
+  await aba(page, 'Minha lista')
+  await expect(page.getByRole('tab', { name: 'Produtos (12)' })).toBeVisible()
+  await expect(page.locator('.total .grande')).toContainText('US$ 399,20')
+  await expect(page.locator('.ficha', { hasText: 'Star Company' })).toContainText('US$ 170,20') // no empate, a loja com mais coisas
+
+  await page.goto('#/loja/' + encodeURIComponent('cp:star'))
+  await expect(page.getByRole('heading', { name: 'Star Company' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/595993085626')
+  await expect(page.locator('.linha-preco')).toHaveCount(8)
+  await expect(page.getByText(/Vista no Compras Paraguai em 30\/12\/2026/)).toBeAttached()
+  await expect(page.getByRole('button', { name: 'Ir até lá' })).toBeEnabled()
+})

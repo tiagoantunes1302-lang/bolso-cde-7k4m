@@ -121,6 +121,7 @@ export const FRASES: { pt: string; es: string }[] = [
   { pt: 'Tem garantia? De quanto tempo?', es: '¿Tiene garantía? ¿De cuánto tiempo?' },
   { pt: 'Posso trocar se tiver defeito?', es: '¿Puedo cambiarlo si tiene algún defecto?' },
   { pt: 'Preciso da nota, por favor.', es: 'Necesito la factura, por favor.' },
+  { pt: 'Fazem blindagem de celular, com película na frente, atrás e nas laterais?', es: '¿Hacen blindaje de celular, con lámina adelante, atrás y a los costados?' },
   { pt: 'Que horas vocês fecham?', es: '¿A qué hora cierran?' },
   { pt: 'Onde fica esta loja?', es: '¿Dónde queda esta tienda?' },
   { pt: 'Onde fica o banheiro?', es: '¿Dónde está el baño?' },

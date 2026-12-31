@@ -15,8 +15,15 @@ export const test = cru.extend<{ vigia: { erros: string[]; fora: string[] } }>({
 })
 export { expect }
 
-export async function preparar(page: Page) {
+/** Os testes começam sem os preços que vêm com o app, menos o que testa exatamente isso. */
+export async function preparar(page: Page, comPacote = false) {
   await page.goto('')
+  await expect(page.getByRole('button', { name: /baixar neste navegador/i })).toBeVisible()
+  if (!comPacote) await page.evaluate(() => new Promise<void>((ok, erro) => {
+    const r = indexedDB.open('cde-bolso')
+    r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); t.objectStore('kv').put({ chave: 'pacotes', valor: ['perfumes-2026-12-30'] }); t.oncomplete = () => { r.result.close(); ok() }; t.onerror = () => erro(t.error) }
+    r.onerror = () => erro(r.error)
+  }))
   await page.getByRole('button', { name: /baixar neste navegador/i }).click()
   await expect(page.getByRole('heading', { name: 'Pronto para usar sem internet' })).toBeVisible({ timeout: 45_000 })
   await page.getByRole('button', { name: 'Abrir o mapa' }).click()

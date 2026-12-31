@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { ir, useDados, useRota } from './estado.tsx'
 import { garantirLojas } from './lib/offline.ts'
+import { aplicarPacote } from './lib/pacote.ts'
 import { Ajustes } from './telas/Ajustes.tsx'
 import { Anotar } from './telas/Anotar.tsx'
 import { EditarLoja } from './telas/EditarLoja.tsx'
@@ -28,7 +29,7 @@ const MAPAS = ['mapa', 'loja', 'ponto', 'ir', 'marcar']
 const TELA_CHEIA = ['anotar', 'editar', 'marcar']
 
 export function App() {
-  const { kv, gps, aviso, fecharAviso, lojas } = useDados()
+  const { kv, gps, aviso, avisar, fecharAviso, lojas } = useDados()
   const rota = useRota()
   const semBackup = useSemBackup()
   const preparado = kv.get('preparado') === true
@@ -37,6 +38,7 @@ export function App() {
   useEffect(() => {
     if (!preparado) return
     void garantirLojas().catch((e) => console.warn('Lojas não atualizadas agora:', e))
+    void aplicarPacote().then((r) => { if (r) avisar(`${r.produtos} perfumes e ${r.precos} preços entraram na sua lista`) })
     if (gps.situacao === 'parado') gps.ligar()
   }, [preparado])
   useEffect(() => { if (preparado && compartilhado) ir('lista', true) }, [preparado])

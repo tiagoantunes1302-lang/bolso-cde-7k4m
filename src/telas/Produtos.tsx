@@ -12,8 +12,8 @@ import { CampoValor } from '../ui/viagem.tsx'
 import { LinhaPreco } from './PaginaLoja.tsx'
 
 export function useMenor() {
-  const { precosDoProduto, emUsd } = useDados()
-  return (id: string) => (precosDoProduto.get(id) ?? []).toSorted((a, b) => emUsd(a) - emUsd(b))
+  const { precosDoProduto, precosDaLoja, emUsd } = useDados()
+  return (id: string) => (precosDoProduto.get(id) ?? []).toSorted((a, b) => emUsd(a) - emUsd(b) || precosDaLoja.get(b.lojaId)!.length - precosDaLoja.get(a.lojaId)!.length)
 }
 
 const ORDENS = { nome: 'De A a Z', recente: 'Anotados há pouco', barato: 'Mais baratos', economia: 'Maior economia' } as const

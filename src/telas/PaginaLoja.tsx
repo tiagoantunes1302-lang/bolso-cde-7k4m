@@ -51,7 +51,7 @@ export function LinhaPreco({ p, titulo, sub, acao, melhor }: { melhor?: boolean;
   return (
     <li className={`linha-preco${melhor ? ' melhor' : ''}`}>
       <button className="cara" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
-        <span className="corpo">{melhor && <span className="selo aberta">Mais barato</span>}<strong>{titulo}</strong>{p.variacao && <span className="sub">{p.variacao}</span>}{sub}<span className="sub">Anotado por mim {dataCurta(p.em)}</span>{Math.abs(mudou) >= 0.01 && <span className={`sub ${mudou < 0 ? 'aberta' : 'fechada'}`}>{mudou < 0 ? 'Baixou' : 'Subiu'} {formatar(Math.round(Math.abs(mudou) * 100) / 100, 'USD')}</span>}</span>
+        <span className="corpo">{melhor && <span className="selo aberta">Mais barato</span>}<strong>{titulo}</strong>{p.variacao && <span className="sub">{p.variacao}</span>}{sub}<span className="sub">{p.origem ? 'Compras Paraguai,' : 'Anotado por mim'} {dataCurta(p.em)}</span>{Math.abs(mudou) >= 0.01 && <span className={`sub ${mudou < 0 ? 'aberta' : 'fechada'}`}>{mudou < 0 ? 'Baixou' : 'Subiu'} {formatar(Math.round(Math.abs(mudou) * 100) / 100, 'USD')}</span>}</span>
         <span className="lado"><Etiqueta valor={p.valor} moeda={p.moeda} /><small>{p.moeda === 'BRL' ? formatar(Math.round(usd * 100) / 100, 'USD') : formatar(usd * cotacao.brl, 'BRL')}</small></span>
       </button>
       {aberto && (
@@ -97,7 +97,7 @@ export function CorpoLoja({ loja }: { loja: Loja }) {
         <div className="recado"><p>Sem local confirmado.</p><button className="botao" onClick={() => ir(`marcar/${encodeURIComponent(loja.id)}`)}>Marcar no mapa</button></div>
       )}
       {loja.suspeita && <div className="recado"><p>O local informado fica fora de Ciudad del Este. Confira antes de ir.</p></div>}
-      <h3>Preços que anotei</h3>
+      <h3>Preços</h3>
       {ps.length ? <ul className="lista">{ps.map((p) => <LinhaPreco key={p.id} p={p} titulo={nomes.get(p.produtoId) ?? 'Produto'} />)}</ul>
         : <div className="painel convite"><p>Nenhum preço anotado aqui ainda.</p></div>}
       <label className="campo"><span>Observação</span>
@@ -113,7 +113,7 @@ export function CorpoLoja({ loja }: { loja: Loja }) {
         <div><dt><Icone nome="telefone" tam={22} />Telefone</dt><dd>{loja.telefone ?? loja.whatsapp ?? 'não informado'}</dd></div>
         {loja.site && <div><dt><Icone nome="externo" tam={22} />Site</dt><dd><a href={/^https?:/.test(loja.site) ? loja.site : `https://${loja.site}`} target="_blank" rel="noreferrer">{loja.site.replace(/^https?:\/\/(www\.)?/, '')}</a></dd></div>}
         <div><dt><Icone nome="historico" tam={22} />Fonte</dt><dd>
-          {loja.minha ? 'Cadastrada por mim' : <>
+          {loja.minha ? loja.fonteTexto ?? 'Cadastrada por mim' : <>
             {loja.fonte === 'osm' ? 'OpenStreetMap' : loja.fonte === 'compras-paraguai' ? 'Compras Paraguai' : 'OpenStreetMap e Compras Paraguai'}
             {loja.registro && `, registro de ${loja.registro.slice(5, 7)}/${ano}`}
             {ano && Number(ano) <= new Date().getFullYear() - 3 && <span className="fraco"> Dado antigo: a loja pode ter mudado.</span>}

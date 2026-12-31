@@ -28,3 +28,9 @@
 - **Melhor caminho** é em linha reta, sem ruas.
 - **"Onde parei"** é guardado como um lugar meu, então aparece no mapa e entra no backup, mas não é oferecido para anotar preço.
 - **O que já estava salvo não muda:** tudo entrou como campo opcional.
+
+## Preços dos prints (30/12/2026)
+
+- 12 perfumes e 66 preços copiados à mão de prints do Compras Paraguai, sem acessar o site. Ficam em `src/lib/pacote.ts` e entram uma vez em cada celular. Não passam por cima do que já foi anotado, e o que for apagado não volta.
+- Lojas que o OpenStreetMap não tem ganharam o endereço do próprio site. O ponto no mapa é o do prédio. Sem endereço seguro, a loja fica sem ponto.
+- No empate de preço, vale a loja com mais produtos da lista.

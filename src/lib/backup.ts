@@ -9,7 +9,7 @@ interface Backup {
   ajustes: { chave: string; valor: unknown }[]
   fotos: { id: string; tipo: string; base64: string }[]
 }
-const AJUSTES = ['cotacao', 'cota', 'moeda', 'ordemLojas', 'ordemProdutos', 'pessoas', 'orcamento', 'taxaCartao', 'conferir']
+const AJUSTES = ['cotacao', 'cota', 'moeda', 'ordemLojas', 'ordemProdutos', 'pessoas', 'orcamento', 'taxaCartao', 'conferir', 'pacotes']
 
 async function paraBase64(b: Blob): Promise<string> {
   const u = new Uint8Array(await b.arrayBuffer())
