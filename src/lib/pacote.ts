@@ -4,14 +4,15 @@ import { lerHorarioOsm } from './horario.ts'
 import { normalizar } from './texto.ts'
 
 /** Preços copiados à mão de prints do Compras Paraguai. Cada leva entra uma vez só, sem passar por cima do que já foi anotado. */
-export const LEVAS = [
+export const LEVAS: { id: string; em: number; dia: string; lojas?: string[] }[] = [
   { id: 'perfumes-2026-12-30', em: Date.parse('2026-12-30T21:30:00-03:00'), dia: '30/12/2026' },
   { id: 'perfumes-2026-12-31', em: Date.parse('2026-12-31T16:39:00-03:00'), dia: '31/12/2026' },
   { id: 'perfumes-2026-12-31-b', em: Date.parse('2026-12-31T16:49:00-03:00'), dia: '31/12/2026' },
   { id: 'perfumes-2026-12-31-c', em: Date.parse('2026-12-31T18:08:00-03:00'), dia: '31/12/2026' },
   { id: 'perfumes-2026-12-31-d', em: Date.parse('2026-12-31T19:00:00-03:00'), dia: '31/12/2026' },
   { id: 'perfumes-2026-12-31-e', em: Date.parse('2026-12-31T19:20:00-03:00'), dia: '31/12/2026' },
-] as const
+  { id: 'lojas-2026-12-31', em: Date.parse('2026-12-31T19:40:00-03:00'), dia: '31/12/2026', lojas: ['amadeus'] },
+]
 
 interface Nova { nome: string; categoria?: Categoria; endereco?: string; lat?: number; lon?: number; whatsapp?: string; telefone?: string; horario?: string; obs?: string; fonte?: string }
 const JEBAI = { lat: -25.510617, lon: -54.609762 }
@@ -20,6 +21,7 @@ const SITE = 'Endereço do site da loja.'
 /** Lojas que o OpenStreetMap não tem. O ponto é o do prédio; sem endereço seguro, fica sem ponto. */
 export const LOJAS: Record<string, Nova> = {
   star: { nome: 'Star Company', endereco: 'Jebai Center, loja 2017, Calle Piribebuy', ...JEBAI, telefone: '+595 991 959017', whatsapp: '+595993085626', horario: 'Mo-Fr 07:00-16:00; Sa 06:30-15:00; Su off', obs: 'Tem outra loja no Shopping Paris, térreo, lojas 30 e 31.', fonte: SITE },
+  amadeus: { nome: 'Amadeus', endereco: 'Jebai Center, 2º piso, Avenida Adrián Jara com Carlos A. López', ...JEBAI, telefone: '+595 61 514261', whatsapp: '+595992254904', horario: 'Mo-Fr 06:00-14:30; Sa 05:30-14:00; Su off', obs: 'O site dela lista o Rayhaan Elixir (referência 243749), sem eu conseguir ver o preço. Os outros perfumes eu não consegui conferir. Outros guias dizem que abre até 15h.', fonte: SITE },
   elegancia: { nome: 'Elegancia Company', endereco: 'Avenida Adrián Jara, Edificio Victoria', lat: -25.511148, lon: -54.611347, obs: 'A marca tem várias lojas na cidade. Confirme em qual está o perfume.', fonte: SITE },
   genove: { nome: 'Genove', endereco: 'Shopping Hijazi, Avenida Carlos Antonio López', ...HIJAZI, obs: 'O site da loja só diz a avenida. O prédio veio de guias de compras: confirme.', fonte: 'Endereço de guias de compras.' },
   prime: { nome: 'Prime Shop', endereco: 'Shopping Hijazi, 4º piso, sala 417', ...HIJAZI, whatsapp: '+595981151928', fonte: SITE },
@@ -77,6 +79,9 @@ export const PERFUMES: { id: string; nome: string; precos: Linha[]; leva?: numbe
   { id: 'faris', nome: 'Maison Asrar Faris Al Arab 100 ml', leva: 4, site: true, precos: [['prime', 39.89, 'Preço em dólar. Em guarani, com imposto, sai mais caro.'], ['star', 43, 'Tinha 12 em estoque em 31/12.'], ['atacado', 43]] },
 ]
 
+/** A loja vende, mas eu não vi o preço. */
+export const SEM_PRECO: Record<string, string[]> = { 'cp:amadeus': ['rayhaan-elixir'] }
+
 const POR_NOME = new Map(PERFUMES.map((x) => [normalizar(x.nome), x.id]))
 /** Qual perfume da lista pronta é este produto, mesmo que a pessoa tenha mudado o nome ou cadastrado por conta própria. */
 export const idPerfume = (p: Produto): string | undefined => (p.id.startsWith('cp:') ? p.id.slice(3) : POR_NOME.get(normalizar(p.nome)))
@@ -89,7 +94,7 @@ export async function aplicarPacote(): Promise<{ produtos: number; precos: numbe
     for (const [i, leva] of LEVAS.entries()) {
       if (feitos.includes(leva.id)) continue
       const daLeva = PERFUMES.filter((x) => (x.leva ?? 0) === i)
-      const usadas = new Set(daLeva.flatMap((x) => x.precos.map(([l]) => l)))
+      const usadas = new Set<string>([...(leva.lojas ?? []), ...daLeva.flatMap((x) => x.precos.map(([l]) => l))])
       const minhas = await db.minhasLojas.toArray()
       const produtos = await db.produtos.toArray()
       const idLoja = new Map(Object.entries(OSM))
@@ -103,7 +108,7 @@ export async function aplicarPacote(): Promise<{ produtos: number; precos: numbe
         novas.push({
           lojaId: `cp:${k}`, minha: true, nome: l.nome, categoria: l.categoria ?? 'perfumaria', endereco: l.endereco ?? null, lat: l.lat ?? null, lon: l.lon ?? null,
           telefone: l.telefone ?? null, whatsapp: l.whatsapp ?? null, semana: lerHorarioOsm(l.horario), obs: l.obs ?? '', queroPassar: false, ordem: leva.em + n, visitada: false,
-          fonteTexto: `Vista no Compras Paraguai em ${leva.dia}.${l.fonte ? ` ${l.fonte}` : ''}`,
+          fonteTexto: `${leva.lojas ? 'Incluída' : 'Vista no Compras Paraguai'} em ${leva.dia}.${l.fonte ? ` ${l.fonte}` : ''}`,
         })
       })
       await db.minhasLojas.bulkPut(novas)
@@ -121,8 +126,7 @@ export async function aplicarPacote(): Promise<{ produtos: number; precos: numbe
       total.produtos += daLeva.length
       feitos.push(leva.id)
     }
-    if (!total.produtos) return null
     await db.kv.put({ chave: 'pacotes', valor: feitos })
-    return total
+    return total.produtos ? total : null
   })
 }

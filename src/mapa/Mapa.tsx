@@ -4,8 +4,9 @@ import trabalhador from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { PMTiles, Protocol } from 'pmtiles'
 import { useEffect, useRef, useState } from 'react'
 import { ir, irLoja, useDados, useMidia } from '../estado.tsx'
-import { db, type Loja } from '../lib/db.ts'
+import { db, type Loja, type Preco } from '../lib/db.ts'
 import { AREA_MAPA, CENTRO_CDE, circulo, distanciaM, type Ponto } from '../lib/geo.ts'
+import { juntar } from '../lib/juntar.ts'
 import { PAREI } from '../lib/viagem.ts'
 import { formatar } from '../lib/moeda.ts'
 import { FonteLocal } from '../lib/offline.ts'
@@ -31,6 +32,7 @@ export default function Mapa(p: Props) {
   const mapa = useRef<MapLibre | null>(null)
   const [pronto, setPronto] = useState(0)
   const [fotos, setFotos] = useState(0)
+  const [zoom, setZoom] = useState(15.25) // de quarto em quarto, sempre para baixo: assim nunca falta espaço
   const [erro, setErro] = useState(false)
   const escuro = useMidia('(prefers-color-scheme: dark)')
   const parado = useMidia('(prefers-reduced-motion: reduce)')
@@ -54,6 +56,7 @@ export default function Mapa(p: Props) {
       mapa.current = m
       m.setMissingStyleImageResolver(() => porImagens(m!, matchMedia('(prefers-color-scheme: dark)').matches))
       m.on('style.load', () => { porImagens(m!, matchMedia('(prefers-color-scheme: dark)').matches); setPronto((n) => n + 1) })
+      m.on('zoom', () => setZoom(Math.floor(m!.getZoom() * 4) / 4))
       m.on('dragstart', () => atual.current.aoSoltar())
       m.on('moveend', () => { const c = m!.getCenter(); setCentro({ lat: c.lat, lon: c.lng }) })
       m.on('click', async (e) => {
@@ -61,13 +64,16 @@ export default function Mapa(p: Props) {
         const r = 14
         const f = m!.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers: ['precos', 'minhas', 'marcos', 'lojas', 'grupos'] })
         const grupo = f.find((x) => x.layer.id === 'grupos')
-        const soltas = [...new Set(f.filter((x) => x.layer.id !== 'grupos').map((x) => x.properties.id as string))]
+        const soltas = [...new Set(f.filter((x) => x.layer.id !== 'grupos').flatMap((x) => (x.properties.id as string).split('|')))]
+        // os meus cartões não se cobrem: o toque em cima de um é sempre dele. Com várias lojas, abre a lista
+        const meu = m!.queryRenderedFeatures(e.point, { layers: ['precos', 'minhas'] })[0]
+        if (meu) { const id = meu.properties.id as string; return id.includes('|') ? ir(`ponto/${encodeURIComponent(id)}`) : irLoja(id) }
         if (grupo && !soltas.length) return abrirGrupo(m!, grupo)
         if (!soltas.length) return
         if (soltas.length === 1) return irLoja(soltas[0]!)
         // mais de uma sob o dedo: se for um toque certeiro numa só, abre; senão, mostra a lista
         const alvo = m!.queryRenderedFeatures(e.point, { layers: ['precos', 'minhas', 'marcos', 'lojas'] })
-        const exatas = [...new Set(alvo.map((x) => x.properties.id as string))]
+        const exatas = [...new Set(alvo.flatMap((x) => (x.properties.id as string).split('|')))]
         if (exatas.length === 1 && m!.getZoom() < 18.5) return irLoja(exatas[0]!)
         ir(`ponto/${encodeURIComponent(soltas.join('|'))}`)
       })
@@ -97,6 +103,7 @@ export default function Mapa(p: Props) {
     const comuns: GeoJSON.Feature[] = []
     const marcos: GeoJSON.Feature[] = [] // shoppings e galerias não entram em grupo: servem de referência
     const minhas: GeoJSON.Feature[] = []
+    const meus: { l: Loja; lat: number; lon: number; escolhida: boolean; ps: Preco[] }[] = []
     const porProduto = new Map(produtos.map((x) => [x.id, x]))
     for (const l of p.lojas) {
       if (l.lat === null || l.lon === null || (p.marcando && l.id === p.escolhida)) continue
@@ -104,25 +111,33 @@ export default function Mapa(p: Props) {
       const escolhida = l.id === p.escolhida
       const f = (props: object): GeoJSON.Feature => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [l.lon!, l.lat!] }, properties: { id: l.id, nome: l.nome, cat: l.categoria, ...props } })
       if (!ps.length && !l.queroPassar && !escolhida) { (l.categoria === 'shopping' || l.id === PAREI ? marcos : comuns).push(f({})); continue }
-      const buscados = p.achados.get(l.id) // na busca por produto, a etiqueta é a do produto buscado
-      const menor = (buscados ? ps.filter((x) => buscados.includes(x.produtoId)) : ps).toSorted((a, b) => emUsd(a) - emUsd(b))[0]
-      const outros = buscados ? 0 : new Set(ps.map((x) => x.produtoId)).size - 1
-      const estado = escolhida ? 'escolhida' : l.queroPassar ? 'passar' : 'normal'
+      const buscados = p.achados.get(l.id) // na busca e no “Mais barato”, valem só os produtos achados
+      meus.push({ l, lat: l.lat, lon: l.lon, escolhida, ps: buscados ? ps.filter((x) => buscados.includes(x.produtoId)) : ps })
+    }
+    // quem tem mais coisa segura o lugar; as que ficariam por cima entram no mesmo cartão
+    meus.sort((a, b) => Number(b.escolhida) - Number(a.escolhida) || b.ps.length - a.ps.length || a.l.id.localeCompare(b.l.id))
+    for (const g of juntar(meus, zoom)) {
+      const { l, lat, lon, escolhida } = g[0]!
+      const varias = escolhida ? 1 : g.length
+      const menor = (escolhida ? g[0]!.ps : g.flatMap((x) => x.ps)).toSorted((a, b) => emUsd(a) - emUsd(b))[0]
+      const estado = escolhida ? 'escolhida' : g.some((x) => x.l.queroPassar) ? 'passar' : 'normal'
       // a foto é a do produto que está na etiqueta de preço
       const produto = menor && porProduto.get(menor.produtoId)
       const url = produto && fotoPronta(produto)
       const minha = menor?.fotoId
-      const comFoto = url ? pinoComFoto(m, url, l.categoria, estado, () => fetch(url).then((x) => x.blob()), () => setFotos((n) => n + 1))
-        : minha ? pinoComFoto(m, minha, l.categoria, estado, () => db.fotos.get(minha).then((x) => x?.blob), () => setFotos((n) => n + 1)) : undefined
-      minhas.push(f({
-        estado, pino: comFoto ?? `pino-${l.categoria}-${estado}`, altura: comFoto ? `foto-${estado}` : estado, peso: escolhida ? 3 : ps.length ? 2 : 1,
-        preco: menor ? `${formatar(menor.valor, menor.moeda)}${outros > 0 ? ` +${outros}` : ''}` : '',
-      }))
+      const chegou = () => setFotos((n) => n + 1)
+      const comFoto = url ? pinoComFoto(m, url, l.categoria, estado, varias, () => fetch(url).then((x) => x.blob()), chegou)
+        : minha ? pinoComFoto(m, minha, l.categoria, estado, varias, () => db.fotos.get(minha).then((x) => x?.blob), chegou) : undefined
+      minhas.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: {
+        id: escolhida ? l.id : g.map((x) => x.l.id).join('|'), nome: varias === 1 ? l.nome : comFoto ? '' : `${varias} lojas`, cat: l.categoria,
+        pino: comFoto ?? `pino-${l.categoria}-${estado}`, altura: comFoto ? (varias > 1 ? 'grupo' : 'foto') : estado, peso: escolhida ? 3 : menor ? 2 : 1,
+        preco: menor ? formatar(menor.valor, menor.moeda) : '',
+      } })
     }
     ;(m.getSource('lojas') as GeoJSONSource | undefined)?.setData(pontos(comuns))
     ;(m.getSource('marcos') as GeoJSONSource | undefined)?.setData(pontos(marcos))
     ;(m.getSource('minhas') as GeoJSONSource | undefined)?.setData(pontos(minhas))
-  }, [pronto, fotos, p.lojas, p.escolhida, p.marcando, p.achados, produtos, precosDaLoja, emUsd])
+  }, [pronto, fotos, zoom, p.lojas, p.escolhida, p.marcando, p.achados, produtos, precosDaLoja, emUsd])
 
   useEffect(() => {
     const m = mapa.current

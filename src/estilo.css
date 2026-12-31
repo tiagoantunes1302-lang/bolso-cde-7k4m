@@ -364,3 +364,11 @@ button.painel { border-radius: var(--r); padding: 10px 14px; }
 /* na lista de lojas, a foto do meu produto entra no lugar da fachadinha */
 .retrato.da-loja { width: 52px; height: 52px; border-radius: 10px; }
 .retrato.da-loja.passar { outline: 3px solid var(--azul); outline-offset: -1px; }
+.linha-loja:has(.extras) { flex-wrap: wrap; }
+.extras { flex: 0 0 100%; display: grid; gap: 4px; }
+.motivo .nome { flex: 1; min-width: 0; }
+.motivo .retrato.mini { width: 40px; height: 40px; }
+.filtros.por-loja { margin: 0 -10px 6px; }
+.filtros.por-loja small { font-size: 14px; font-weight: 700; color: var(--suave); }
+.filtros.por-loja [aria-pressed=true] small { color: inherit; }
+.so-tem { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 6px; min-height: 48px; }

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { LOJAS, PERFUMES } from '../src/lib/pacote.ts'
+import { LEVAS, LOJAS, PERFUMES } from '../src/lib/pacote.ts'
 import { lerHorarioOsm } from '../src/lib/horario.ts'
 
 it('pacote: 22 perfumes, sem preço repetido, em ordem, e toda loja existe', () => {
@@ -17,6 +17,7 @@ it('pacote: 22 perfumes, sem preço repetido, em ordem, e toda loja existe', () 
     expect(p.precos.map((x) => x[1])).toEqual(p.precos.map((x) => x[1]).toSorted((a, b) => a - b))
     for (const [l] of p.precos) { expect(lojas.has(l), l).toBe(true); usadas.add(l) }
   }
+  for (const l of LEVAS.flatMap((v) => v.lojas ?? [])) { expect(lojas.has(l), l).toBe(true); usadas.add(l) }
   expect([...lojas].filter((l) => !usadas.has(l))).toEqual([])
   for (const l of Object.values(LOJAS)) if (l.horario) expect(lerHorarioOsm(l.horario), l.nome).not.toBeNull()
 })

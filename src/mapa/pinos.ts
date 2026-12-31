@@ -74,20 +74,25 @@ function pino(cat: Categoria, estado: string, escuro: boolean): ImageData {
   return dados(g)
 }
 
-/** Cartão com a foto do produto. A borda diz se quero passar, se está escolhida ou o tipo da loja. */
-function pinoFoto(foto: ImageBitmap, cat: Categoria, estado: string): ImageData {
-  const l = estado === 'normal' ? 46 : estado === 'escolhida' ? 60 : 50
-  const g = tela(l + 8, l + 14)
+/** Cartão com a foto do produto. Com várias lojas no mesmo lugar, uma faixa diz quantas são. */
+function pinoFoto(foto: ImageBitmap, cat: Categoria, estado: string, varias: number): ImageData {
+  const l = varias > 1 ? 54 : 46
+  const faixa = varias > 1 ? 17 : 0
+  const g = tela(l + 8, l + 14 + faixa)
   const m = l / 2 + 4
-  const base = l + 4
+  const base = l + 4 + faixa
   const p = new Path2D()
   p.moveTo(m, base + 8); p.lineTo(m - 7, base); p.arcTo(4, base, 4, 4, 9); p.arcTo(4, 4, l + 4, 4, 9); p.arcTo(l + 4, 4, l + 4, base, 9); p.arcTo(l + 4, base, m, base, 9); p.lineTo(m + 7, base); p.closePath()
   g.save()
   g.shadowColor = 'rgba(16,32,74,.45)'; g.shadowBlur = 4 * R; g.shadowOffsetY = 1.5 * R
-  g.fillStyle = estado === 'passar' ? '#0B57E3' : estado === 'escolhida' ? '#10204A' : COR[cat]; g.fill(p)
+  g.fillStyle = estado === 'escolhida' ? '#10204A' : varias > 1 || estado === 'passar' ? '#0B57E3' : COR[cat]; g.fill(p)
   g.restore()
   const b = estado === 'normal' ? 2.5 : 3.5
   const lado = l - 2 * b
+  if (faixa) {
+    g.fillStyle = '#fff'; g.font = '700 13px "Mapa Semibold", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.fillText(`${varias} lojas`, m, base - faixa / 2 - 0.5, l - 4)
+  }
   g.beginPath(); g.roundRect(4 + b, 4 + b, lado, lado, 7); g.fillStyle = '#fff'; g.fill(); g.clip()
   // a foto inteira cabe no quadrado, mesmo a que eu tirei em pé
   const e = Math.min(lado / foto.width, lado / foto.height)
@@ -98,11 +103,11 @@ function pinoFoto(foto: ImageBitmap, cat: Categoria, estado: string): ImageData 
 
 const fotos = new Map<string, ImageBitmap | null>()
 /** Nome da imagem do pino com foto, ou nada enquanto ela não carregou. `ler` só roda uma vez por foto. */
-export function pinoComFoto(mapa: Mapa, chave: string, cat: Categoria, estado: string, ler: () => Promise<Blob | undefined>, chegou: () => void): string | undefined {
+export function pinoComFoto(mapa: Mapa, chave: string, cat: Categoria, estado: string, varias: number, ler: () => Promise<Blob | undefined>, chegou: () => void): string | undefined {
   const f = fotos.get(chave)
   if (f) {
-    const id = `foto-${chave}-${cat}-${estado}`
-    if (!mapa.hasImage(id)) mapa.addImage(id, pinoFoto(f, cat, estado), { pixelRatio: R })
+    const id = `foto-${chave}-${cat}-${estado}-${varias}`
+    if (!mapa.hasImage(id)) mapa.addImage(id, pinoFoto(f, cat, estado, varias), { pixelRatio: R })
     return id
   }
   if (f === undefined) {
@@ -118,6 +123,15 @@ function etiqueta(): ImageData {
   g.fillStyle = '#FFD21F'; g.fill(p)
   g.strokeStyle = '#10204A'; g.lineWidth = 1.5; g.lineJoin = 'round'; g.stroke(p)
   g.fillStyle = '#10204A'; g.beginPath(); g.arc(9.5, 12, 2, 0, 7); g.fill()
+  return dados(g)
+}
+
+/** Bolinha com o número de lojas. */
+function grupo(escuro: boolean): ImageData {
+  const g = tela(42, 42)
+  g.beginPath(); g.arc(21, 21, 19, 0, 7)
+  g.fillStyle = escuro ? '#0F1A38' : '#fff'; g.fill()
+  g.strokeStyle = escuro ? '#86ADFF' : '#0B57E3'; g.lineWidth = 2.5; g.stroke()
   return dados(g)
 }
 
@@ -138,6 +152,7 @@ export function porImagens(mapa: Mapa, escuro: boolean) {
   for (const cat of Object.keys(CATEGORIAS) as Categoria[])
     for (const est of ['normal', 'passar', 'escolhida']) por(`pino-${cat}-${est}`, pino(cat, est, escuro))
   por('etiqueta', etiqueta(), { stretchX: [[14 * R, 36 * R]], stretchY: [[13 * R, 21 * R]], content: [14 * R, 3 * R, 36 * R, 21 * R] })
+  por('grupo', grupo(escuro))
   por('eu', eu(false))
   por('eu-rumo', eu(true))
 }

@@ -278,7 +278,8 @@ test('buscar um produto mostra as lojas dele na parte livre do mapa', async ({ p
     for (let k = 0; k < d.length; k += 4) if (d[k]! > 235 && d[k + 1]! > 190 && d[k + 2]! < 70) n++
     return n
   }, b.toString('base64'))
-  expect(amarelos, 'as duas etiquetas de preço inteiras').toBeGreaterThan(1800)
+  // na tela estreita as duas ficam tão perto que viram um cartão só, com uma etiqueta
+  expect(amarelos, 'etiquetas de preço inteiras').toBeGreaterThan(width < 380 ? 800 : 1800)
 })
 
 test('link novo vale mais que o rascunho de outro produto', async ({ page }) => {

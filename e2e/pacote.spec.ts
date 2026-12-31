@@ -51,6 +51,27 @@ test('perfumes dos prints em celular novo: Star Company no mapa, com horário e 
   await expect(daLoja).toHaveCount(5)
   await expect.poll(() => daLoja.evaluateAll((l) => (l as HTMLImageElement[]).every((i) => i.naturalWidth > 100 && i.src.includes('kingdom')))).toBe(true)
 
+  // só as lojas com o menor preço de cada perfume, a que tem mais primeiro
+  await page.getByPlaceholder('Loja, categoria ou produto').fill('')
+  await page.getByRole('button', { name: 'Mais barato' }).click()
+  await expect(page.getByRole('heading', { name: /lojas com o menor preço/ })).toBeVisible()
+  const primeira = page.locator('.linha-loja').first()
+  await expect(primeira).toContainText('Star Company')
+  await expect(primeira.locator('.motivo')).toHaveCount(11)
+  await expect(page.locator('.linha-loja', { hasText: 'Mega Eletrônicos' }).locator('.motivo')).toHaveCount(3) // empate também vale
+  await page.getByRole('button', { name: 'Mais barato' }).click()
+
+  // só o que tem nas primeiras lojas da viagem
+  await aba(page, 'Produtos')
+  await page.getByRole('button', { name: /^Star Company/ }).click()
+  await expect(page.locator('.aba .linha-simples')).toHaveCount(14)
+  await page.getByRole('button', { name: /^Star Company/ }).click()
+  await page.getByRole('button', { name: /^Amadeus/ }).click()
+  await expect(page.locator('.aba .linha-simples')).toHaveCount(1)
+  await expect(page.locator('.aba .linha-simples')).toContainText('falta ver o preço')
+  await page.getByRole('button', { name: 'Ver todos' }).click()
+  await expect(page.locator('.aba .linha-simples')).toHaveCount(22)
+
   await page.goto('#/loja/' + encodeURIComponent('cp:star'))
   await expect(page.getByRole('heading', { name: 'Star Company' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/595993085626')

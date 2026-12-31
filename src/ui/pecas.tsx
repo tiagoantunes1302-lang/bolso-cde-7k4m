@@ -48,23 +48,23 @@ export function MarcaLoja({ loja, produtoId }: { loja: Loja; produtoId?: string 
   return foto ? <img className={`retrato da-loja${loja.queroPassar ? ' passar' : ''}`} src={foto} alt="" /> : <Placa cat={loja.categoria} passar={loja.queroPassar} />
 }
 
-export function LinhaLoja({ loja, extra, produtoId, aoTocar }: { loja: Loja; produtoId?: string; extra?: ReactNode; aoTocar?: () => void }) {
+export function LinhaLoja({ loja, extra, produtoId, fachada, aoTocar }: { loja: Loja; produtoId?: string; fachada?: boolean; extra?: ReactNode; aoTocar?: () => void }) {
   const { dist, precosDaLoja } = useDados()
   const d = dist(loja)
   const n = new Set((precosDaLoja.get(loja.id) ?? []).map((p) => p.produtoId)).size
   return (
     <li>
       <button className="linha-loja" onClick={aoTocar ?? (() => irLoja(loja.id))}>
-        <MarcaLoja loja={loja} produtoId={produtoId} />
+        {fachada ? <Placa cat={loja.categoria} passar={loja.queroPassar} /> : <MarcaLoja loja={loja} produtoId={produtoId} />}
         <span className="corpo">
           <strong>{loja.nome}{loja.favorita && <span className="fav"><Icone nome="estrela" tam={16} /><span className="escondido">favorita</span></span>}</strong>
           <span className="sub">
             {loja.lat === null ? 'Sem local confirmado' : loja.semana ? <Estado loja={loja} /> : loja.id === PAREI ? 'Lugar que eu guardei' : CATEGORIAS[loja.categoria]}
             {n > 0 && <span>{n === 1 ? '1 preço meu' : `${n} preços meus`}</span>}
           </span>
-          {extra}
         </span>
         {d !== null && <span className="dist">{textoDistancia(d)}</span>}
+        {extra && <span className="extras">{extra}</span>}
       </button>
     </li>
   )

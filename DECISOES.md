@@ -45,3 +45,7 @@
 - `src/lib/inspiracao.ts` liga cada perfume ao original, com o grau de certeza: "Inspirado em", "Talvez inspirado em" (pouca evidência) e "Lembra" (não é cópia conhecida). Vem de avaliações e lojas, não das marcas.
 - O original aparece ao lado dos inspirados nele, na página do perfume e em Produtos, "Inspirados em". O app aponta a loja onde dá para sentir pelo menos dois juntos.
 - Mapa e listas de lojas: a loja com preço meu mostra a foto do produto da etiqueta; as outras seguem com a fachadinha. A borda do pino mantém a cor do tipo da loja.
+- Lojas minhas que ficariam uma por cima da outra viram um cartão só (`src/lib/juntar.ts`), com foto e preço do mais barato e a faixa “N lojas”. O toque lista cada loja com seus produtos. Espalhar os pinos com linhas foi testado e ficou confuso.
+- Filtro “Mais barato”: só as lojas com o menor preço de cada produto que falta comprar. No empate, valem todas.
+- Produtos tem filtro por loja, com Star Company e Amadeus na frente. O preço mostrado é o da loja escolhida, com aviso se há mais barato em outra.
+- Amadeus: entra sem preços, porque o site bloqueia leitura automática. O Rayhaan Elixir aparece como “tem no site, falta ver o preço”.

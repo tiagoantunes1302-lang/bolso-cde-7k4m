@@ -21,7 +21,7 @@ export async function preparar(page: Page, comPacote = false) {
   await expect(page.getByRole('button', { name: /baixar neste navegador/i })).toBeVisible()
   if (!comPacote) await page.evaluate(() => new Promise<void>((ok, erro) => {
     const r = indexedDB.open('cde-bolso')
-    r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); t.objectStore('kv').put({ chave: 'pacotes', valor: ['perfumes-2026-12-30', 'perfumes-2026-12-31', 'perfumes-2026-12-31-b', 'perfumes-2026-12-31-c', 'perfumes-2026-12-31-d', 'perfumes-2026-12-31-e'] }); t.oncomplete = () => { r.result.close(); ok() }; t.onerror = () => erro(t.error) }
+    r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); t.objectStore('kv').put({ chave: 'pacotes', valor: ['perfumes-2026-12-30', 'perfumes-2026-12-31', 'perfumes-2026-12-31-b', 'perfumes-2026-12-31-c', 'perfumes-2026-12-31-d', 'perfumes-2026-12-31-e', 'lojas-2026-12-31'] }); t.oncomplete = () => { r.result.close(); ok() }; t.onerror = () => erro(t.error) }
     r.onerror = () => erro(r.error)
   }))
   await page.getByRole('button', { name: /baixar neste navegador/i }).click()

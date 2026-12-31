@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ir, irLoja, useDados, useOnline, voltar } from '../estado.tsx'
 import { db, gravarKv, type Produto } from '../lib/db.ts'
+import { idPerfume, SEM_PRECO } from '../lib/pacote.ts'
 import { textoDistancia } from '../lib/geo.ts'
 import { doisTotais, formatar } from '../lib/moeda.ts'
 import { normalizar, pontuar } from '../lib/texto.ts'
@@ -19,6 +20,7 @@ export function useMenor() {
   return (id: string) => (precosDoProduto.get(id) ?? []).toSorted((a, b) => emUsd(a) - emUsd(b) || precosDaLoja.get(b.lojaId)!.length - precosDaLoja.get(a.lojaId)!.length)
 }
 
+const PRIMEIRAS = ['cp:star', 'cp:amadeus']
 const ORDENS = { nome: 'De A a Z', recente: 'Anotados há pouco', barato: 'Mais baratos', economia: 'Maior economia' } as const
 type Ordem = keyof typeof ORDENS
 
@@ -30,13 +32,20 @@ function Vantagem({ brasil, usd }: { brasil: number; usd: number }) {
 }
 
 export function TelaProdutos() {
-  const { produtos, porId, kv, emUsd, cotacao } = useDados()
+  const { produtos, porId, precosDaLoja, precosDoProduto, kv, emUsd, cotacao } = useDados()
   const menor = useMenor()
   const [q, setQ] = useState('')
   const ordem = (kv.get('ordemProdutos') as Ordem | undefined) ?? 'nome'
   const grupos = kv.get('verProdutos') === 'inspiracao' && !q.trim()
+  // filtro por loja: as duas primeiras que vou visitar na frente, depois as que têm mais produtos
+  const soLojas = ((kv.get('lojasProdutos') as string[] | undefined) ?? []).filter((l) => porId.has(l))
+  const temLa = (p: Produto, l: string) => (precosDoProduto.get(p.id) ?? []).some((x) => x.lojaId === l) || Boolean(SEM_PRECO[l]?.includes(idPerfume(p) ?? ''))
+  const chips = useMemo(() => [...new Set([...PRIMEIRAS, ...precosDaLoja.keys()])].filter((l) => porId.has(l))
+    .map((id) => ({ id, nome: porId.get(id)!.nome, n: produtos.filter((p) => temLa(p, id)).length })).filter((c) => c.n || PRIMEIRAS.includes(c.id))
+    .toSorted((a, b) => Number(PRIMEIRAS.includes(b.id)) - Number(PRIMEIRAS.includes(a.id)) || b.n - a.n || a.nome.localeCompare(b.nome)), [produtos, precosDaLoja, porId])
+  const alternar = (id: string) => gravarKv('lojasProdutos', soLojas.includes(id) ? soLojas.filter((l) => l !== id) : [...soLojas, id])
   const lista = useMemo(() => {
-    const c = produtos.map((p) => [q.trim() ? pontuar(q, p.nome) : 1, p] as const).filter(([n]) => n > 0)
+    const c = produtos.map((p) => [q.trim() ? pontuar(q, p.nome) : 1, p] as const).filter(([n, p]) => n > 0 && (!soLojas.length || soLojas.some((l) => temLa(p, l))))
     const val = new Map(ordem === 'nome' ? [] : produtos.map((p) => {
       const ps = menor(p.id)
       const usd = ps[0] ? emUsd(ps[0]) : Infinity
@@ -44,7 +53,7 @@ export function TelaProdutos() {
     }))
     const v = (p: Produto) => Math.min(1e15, val.get(p.id) ?? 0)
     return c.toSorted((a, b) => b[0] - a[0] || v(a[1]) - v(b[1]) || a[1].nome.localeCompare(b[1].nome)).map(([, p]) => p)
-  }, [q, produtos, ordem, emUsd, cotacao])
+  }, [q, produtos, ordem, emUsd, cotacao, soLojas.join('|')])
   return (
     <div className="tela aba">
       <header className="topo capa"><h1>Produtos</h1>
@@ -56,22 +65,29 @@ export function TelaProdutos() {
           <button role="tab" aria-selected={grupos} onClick={() => gravarKv('verProdutos', 'inspiracao')}>Inspirados em</button>
         </div>}
         {grupos ? <Inspiracoes /> : <>
+        {chips.length > 1 && <div className="filtros por-loja" role="group" aria-label="Só o que tem na loja">
+          {chips.map((c) => <button key={c.id} aria-pressed={soLojas.includes(c.id)} onClick={() => alternar(c.id)}>{c.nome}<small>{c.n}</small></button>)}
+        </div>}
+        {soLojas.length > 0 && <div className="so-tem"><strong>{lista.length} {lista.length === 1 ? 'produto' : 'produtos'} {soLojas.length > 1 ? 'nessas lojas' : `na ${porId.get(soLojas[0]!)!.nome}`}</strong><button className="texto" onClick={() => gravarKv('lojasProdutos', [])}>Ver todos</button></div>}
         {produtos.length > 1 && <label className="ordenar"><span>Ordem</span><select value={ordem} onChange={(e) => gravarKv('ordemProdutos', e.target.value)}>{Object.entries(ORDENS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
         <ul className="lista">
           {lista.map((p) => {
-            const ps = menor(p.id)
+            const todos = menor(p.id)
+            const ps = soLojas.length ? todos.filter((x) => soLojas.includes(x.lojaId)) : todos
+            const melhor = soLojas.length && ps[0] && emUsd(todos[0]!) < emUsd(ps[0]) - 0.005 ? todos[0] : undefined
+            const falta = soLojas.find((l) => SEM_PRECO[l]?.includes(idPerfume(p) ?? '') && !ps.some((x) => x.lojaId === l))
             const n = new Set(ps.map((x) => x.lojaId)).size
             return (
               <li key={p.id}><button className="linha-simples" onClick={() => ir(`produto/${p.id}`)}>
                 <Retrato p={p} />
-                <span className="corpo"><strong>{p.nome}</strong><DeQuem p={p} /><span className="sub">{ps[0] ? <><span>{porId.get(ps[0].lojaId)?.nome ?? 'loja não identificada'}</span>{n > 1 && <span>menor de {n} lojas</span>}</> : 'Falta anotar o preço'}{ps[0] && p.brasil ? <Vantagem brasil={p.brasil} usd={emUsd(ps[0])} /> : null}{ps[0] && p.alvo && emUsd(ps[0]) <= emUsd(p.alvo) + 0.005 && <span className="selo aberta">Dentro do que quero pagar</span>}</span>{ps[0] && <Etiqueta valor={ps[0].valor} moeda={ps[0].moeda} />}</span>
+                <span className="corpo"><strong>{p.nome}</strong><DeQuem p={p} /><span className="sub">{ps[0] ? <><span>{porId.get(ps[0].lojaId)?.nome ?? 'loja não identificada'}</span>{n > 1 && <span>menor de {n} lojas</span>}{soLojas.length > 0 && (melhor ? <span>Mais barato: {formatar(melhor.valor, melhor.moeda)} na {porId.get(melhor.lojaId)?.nome}</span> : <span className="aberta">É o menor preço que eu tenho</span>)}</> : falta ? null : 'Falta anotar o preço'}{falta && <span>{porId.get(falta)!.nome}: tem no site, falta ver o preço</span>}{ps[0] && p.brasil ? <Vantagem brasil={p.brasil} usd={emUsd(ps[0])} /> : null}{ps[0] && p.alvo && emUsd(ps[0]) <= emUsd(p.alvo) + 0.005 && <span className="selo aberta">Dentro do que quero pagar</span>}</span>{ps[0] && <Etiqueta valor={ps[0].valor} moeda={ps[0].moeda} />}</span>
                 <Icone nome="avancar" tam={20} />
               </button></li>
             )
           })}
         </ul>
         {!produtos.length && <Vazio cats={['perfumaria', 'eletronicos', 'bebidas']} titulo="Nenhum preço anotado ainda"><p>Viu um preço na vitrine? Anote aqui. Quando anotar o mesmo produto em outra loja, o app mostra onde está mais barato.</p><button className="botao" onClick={() => ir('anotar')}><Icone nome="etiqueta" tam={20} />Anotar o primeiro preço</button></Vazio>}
-        {produtos.length > 0 && !lista.length && <p className="vazio">Nenhum produto com “{q}”.</p>}
+        {produtos.length > 0 && !lista.length && <p className="vazio">{q.trim() ? `Nenhum produto com “${q}”${soLojas.length ? ' nessas lojas' : ''}.` : 'Nenhum produto anotado nessa loja ainda.'}</p>}
         </>}
       </div>
     </div>
