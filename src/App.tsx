@@ -38,7 +38,7 @@ export function App() {
   useEffect(() => {
     if (!preparado) return
     void garantirLojas().catch((e) => console.warn('Lojas não atualizadas agora:', e))
-    void aplicarPacote().then((r) => { if (r) avisar(`${r.produtos} perfumes e ${r.precos} preços entraram na sua lista`) })
+    void aplicarPacote().then((r) => { if (r) avisar(`${r.produtos === 1 ? '1 perfume' : `${r.produtos} perfumes`} e ${r.precos} preços entraram na sua lista`) })
     if (gps.situacao === 'parado') gps.ligar()
   }, [preparado])
   useEffect(() => { if (preparado && compartilhado) ir('lista', true) }, [preparado])

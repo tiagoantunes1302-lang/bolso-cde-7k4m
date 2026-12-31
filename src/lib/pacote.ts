@@ -3,9 +3,11 @@ import { db, type MinhaLoja, type Preco, type Produto } from './db.ts'
 import { lerHorarioOsm } from './horario.ts'
 import { normalizar } from './texto.ts'
 
-/** Preços copiados à mão de prints do Compras Paraguai. Entram uma vez só, sem passar por cima do que já foi anotado. */
-export const PACOTE = 'perfumes-2026-12-30'
-const EM = Date.parse('2026-12-30T21:30:00-03:00')
+/** Preços copiados à mão de prints do Compras Paraguai. Cada leva entra uma vez só, sem passar por cima do que já foi anotado. */
+export const LEVAS = [
+  { id: 'perfumes-2026-12-30', em: Date.parse('2026-12-30T21:30:00-03:00'), dia: '30/12/2026' },
+  { id: 'perfumes-2026-12-31', em: Date.parse('2026-12-31T16:39:00-03:00'), dia: '31/12/2026' },
+] as const
 
 interface Nova { nome: string; categoria?: Categoria; endereco?: string; lat?: number; lon?: number; whatsapp?: string; telefone?: string; horario?: string; obs?: string; fonte?: string }
 const JEBAI = { lat: -25.510617, lon: -54.609762 }
@@ -35,6 +37,7 @@ export const LOJAS: Record<string, Nova> = {
   boxi: { nome: 'Boxi Importados', obs: 'Não achei o endereço.' },
   avanza: { nome: 'Avanza', obs: 'Não achei o endereço.' },
   world: { nome: 'World Importados', obs: 'Não achei o endereço.' },
+  macedonia: { nome: 'Macedônia', categoria: 'outras', endereco: 'Avenida Monseñor Rodríguez 1018', telefone: '+595 61 510 060', whatsapp: '+595973252925', obs: 'Tem outras lojas no Shopping del Este e no Shopping Paris.', fonte: SITE },
   lg: { nome: 'LG Importados (Salto del Guairá)', endereco: 'Avenida Paraguay, Salto del Guairá', whatsapp: '+595983149717', obs: 'Atenção: fica em outra cidade, longe de Ciudad del Este.', fonte: SITE },
 }
 const OSM: Record<string, string> = {
@@ -43,9 +46,9 @@ const OSM: Record<string, string> = {
 }
 
 const SEM_NOME = 'O nome do produto estava cortado no print. Confira.'
-const noSite = (n: number) => `Mesmo preço no site da loja em 30/12, com ${n} em estoque.`
+const noSite = (n: number, dia = '30/12') => `Mesmo preço no site da loja em ${dia}, com ${n} em estoque.`
 type Linha = [loja: string, usd: number, obs?: string, variacao?: string]
-export const PERFUMES: { id: string; nome: string; precos: Linha[] }[] = [
+export const PERFUMES: { id: string; nome: string; precos: Linha[]; leva?: 1 }[] = [
   { id: 'amber-empire', nome: 'French Avenue Amber Empire 100 ml', precos: [['star', 29, noSite(1371)], ['genove', 35, '', 'Atacado'], ['elegancia', 36], ['genove', 37], ['lg', 38]] },
   { id: 'aether', nome: 'French Avenue Aether Extrait 100 ml', precos: [['star', 26, noSite(171)], ['mega', 26], ['intershop', 28.5], ['agatres', 29], ['ponto', 30], ['nissei', 30.75], ['elegancia', 32], ['madrid', 32.5], ['china', 39]] },
   { id: 'muharib', nome: 'Maison Asrar Muharib 100 ml', precos: [['atacado', 48], ['star', 48.5, noSite(133)], ['ponto', 49], ['nissei', 53]] },
@@ -58,42 +61,51 @@ export const PERFUMES: { id: string; nome: string; precos: Linha[] }[] = [
   { id: 'vanilla-espresso', nome: 'Aurora Scents Vanilla Espresso 100 ml', precos: [['genz', 30], ['china', 32], ['genove', 36, '', 'Atacado'], ['genove', 39]] },
   { id: 'black-obsidian', nome: 'Aurora Scents Black Obsidian 100 ml', precos: [['epic', 46], ['atlantico', 50], ['lg', 57.58], ['genove', 60, '', 'Atacado'], ['genove', 65]] },
   { id: 'khadlaj-island', nome: 'Khadlaj Island Extrait 100 ml', precos: [['genove', 32]] },
+  { id: 'atmosphere', nome: 'Aurora Scents Atmosphere 100 ml', leva: 1, precos: [['star', 34, noSite(11, '31/12')], ['macedonia', 34], ['alborada', 35]] },
 ]
 
-/** Devolve quantos preços entraram; null se o pacote já tinha entrado. */
+/** Devolve quantos preços entraram; null se não havia leva nova. */
 export async function aplicarPacote(): Promise<{ produtos: number; precos: number } | null> {
   return db.transaction('rw', [db.kv, db.produtos, db.precos, db.minhasLojas], async () => {
     const feitos = ((await db.kv.get('pacotes'))?.valor as string[] | undefined) ?? []
-    if (feitos.includes(PACOTE)) return null
-    const minhas = await db.minhasLojas.toArray()
-    const produtos = await db.produtos.toArray()
-    const idLoja = new Map(Object.entries(OSM))
-    const novas: MinhaLoja[] = []
-    Object.entries(LOJAS).forEach(([k, l], n) => {
-      // loja que a pessoa já cadastrou com o mesmo nome continua sendo a dela
-      const igual = minhas.find((m) => m.minha && m.nome && normalizar(m.nome) === normalizar(l.nome))
-      idLoja.set(k, igual?.lojaId ?? `cp:${k}`)
-      if (igual || minhas.some((m) => m.lojaId === `cp:${k}`)) return
-      novas.push({
-        lojaId: `cp:${k}`, minha: true, nome: l.nome, categoria: l.categoria ?? 'perfumaria', endereco: l.endereco ?? null, lat: l.lat ?? null, lon: l.lon ?? null,
-        telefone: l.telefone ?? null, whatsapp: l.whatsapp ?? null, semana: lerHorarioOsm(l.horario), obs: l.obs ?? '', queroPassar: false, ordem: EM + n, visitada: false,
-        fonteTexto: `Vista no Compras Paraguai em 30/12/2026.${l.fonte ? ` ${l.fonte}` : ''}`,
+    const total = { produtos: 0, precos: 0 }
+    for (const [i, leva] of LEVAS.entries()) {
+      if (feitos.includes(leva.id)) continue
+      const daLeva = PERFUMES.filter((x) => (x.leva ?? 0) === i)
+      const usadas = new Set(daLeva.flatMap((x) => x.precos.map(([l]) => l)))
+      const minhas = await db.minhasLojas.toArray()
+      const produtos = await db.produtos.toArray()
+      const idLoja = new Map(Object.entries(OSM))
+      const novas: MinhaLoja[] = []
+      Object.entries(LOJAS).forEach(([k, l], n) => {
+        if (!usadas.has(k)) return
+        // loja que a pessoa já cadastrou com o mesmo nome continua sendo a dela
+        const igual = minhas.find((m) => m.minha && m.nome && normalizar(m.nome) === normalizar(l.nome))
+        idLoja.set(k, igual?.lojaId ?? `cp:${k}`)
+        if (igual || minhas.some((m) => m.lojaId === `cp:${k}`)) return
+        novas.push({
+          lojaId: `cp:${k}`, minha: true, nome: l.nome, categoria: l.categoria ?? 'perfumaria', endereco: l.endereco ?? null, lat: l.lat ?? null, lon: l.lon ?? null,
+          telefone: l.telefone ?? null, whatsapp: l.whatsapp ?? null, semana: lerHorarioOsm(l.horario), obs: l.obs ?? '', queroPassar: false, ordem: leva.em + n, visitada: false,
+          fonteTexto: `Vista no Compras Paraguai em ${leva.dia}.${l.fonte ? ` ${l.fonte}` : ''}`,
+        })
       })
-    })
-    await db.minhasLojas.bulkPut(novas)
-    let quantos = 0
-    for (const [n, x] of PERFUMES.entries()) {
-      const igual = produtos.find((p) => normalizar(p.nome) === normalizar(x.nome))
-      const p: Produto = igual ? { ...igual, naLista: true } : { id: `cp:${x.id}`, nome: x.nome, links: [], criadoEm: EM + n, naLista: true, qtd: 1, lojaId: null, comprado: false }
-      await db.produtos.put(p)
-      const tem = await db.precos.where('produtoId').equals(p.id).toArray()
-      const entram: Preco[] = x.precos.map(([loja, valor, obs = '', variacao = '']) => ({
-        id: `cp:${x.id}:${loja}${variacao && ':atacado'}`, produtoId: p.id, lojaId: idLoja.get(loja)!, valor, moeda: 'USD' as const, variacao, obs, fotoId: null, em: EM, historico: [], origem: 'compras-paraguai' as const,
-      })).filter((a) => !tem.some((b) => b.lojaId === a.lojaId && normalizar(b.variacao) === normalizar(a.variacao)))
-      await db.precos.bulkPut(entram)
-      quantos += entram.length
+      await db.minhasLojas.bulkPut(novas)
+      for (const [n, x] of daLeva.entries()) {
+        const igual = produtos.find((p) => normalizar(p.nome) === normalizar(x.nome))
+        const p: Produto = igual ? { ...igual, naLista: true } : { id: `cp:${x.id}`, nome: x.nome, links: [], criadoEm: leva.em + n, naLista: true, qtd: 1, lojaId: null, comprado: false }
+        await db.produtos.put(p)
+        const tem = await db.precos.where('produtoId').equals(p.id).toArray()
+        const entram: Preco[] = x.precos.map(([loja, valor, obs = '', variacao = '']) => ({
+          id: `cp:${x.id}:${loja}${variacao && ':atacado'}`, produtoId: p.id, lojaId: idLoja.get(loja)!, valor, moeda: 'USD' as const, variacao, obs, fotoId: null, em: leva.em, historico: [], origem: 'compras-paraguai' as const,
+        })).filter((a) => !tem.some((b) => b.lojaId === a.lojaId && normalizar(b.variacao) === normalizar(a.variacao)))
+        await db.precos.bulkPut(entram)
+        total.precos += entram.length
+      }
+      total.produtos += daLeva.length
+      feitos.push(leva.id)
     }
-    await db.kv.put({ chave: 'pacotes', valor: [...feitos, PACOTE] })
-    return { produtos: PERFUMES.length, precos: quantos }
+    if (!total.produtos) return null
+    await db.kv.put({ chave: 'pacotes', valor: feitos })
+    return total
   })
 }

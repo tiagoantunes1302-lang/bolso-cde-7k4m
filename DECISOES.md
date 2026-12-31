@@ -35,3 +35,4 @@
 - Lojas que o OpenStreetMap não tem ganharam o endereço do próprio site. O ponto no mapa é o do prédio. Sem endereço seguro, a loja fica sem ponto.
 - Cada perfume tem foto, a pedido (a regra antiga era não baixar fotos): 8 do site da Star Company e 4 recortadas dos prints. Ficam em `src/perfumes/`. Nos outros produtos aparece a foto tirada ao anotar o preço.
 - No empate de preço, vale a loja com mais produtos da lista.
+- Print de 31/12: Aurora Scents Atmosphere, 3 preços. Cada print novo vira uma leva em `LEVAS`, que entra também em quem já recebeu as anteriores.
