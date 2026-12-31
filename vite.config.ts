@@ -34,7 +34,7 @@ export default defineConfig({
         share_target: { action: base, method: 'GET', params: { title: 'titulo', text: 'texto', url: 'link' } },
       },
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,woff2,png,svg,json}'],
+        globPatterns: ['**/*.{js,mjs,css,html,woff2,png,webp,svg,json}'],
         maximumFileSizeToCacheInBytes: 6e6,
         navigateFallback: `${base}index.html`,
         ignoreURLParametersMatching: [/^titulo$/, /^texto$/, /^link$/],

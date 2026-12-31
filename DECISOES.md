@@ -33,4 +33,5 @@
 
 - 12 perfumes e 66 preços copiados à mão de prints do Compras Paraguai, sem acessar o site. Ficam em `src/lib/pacote.ts` e entram uma vez em cada celular. Não passam por cima do que já foi anotado, e o que for apagado não volta.
 - Lojas que o OpenStreetMap não tem ganharam o endereço do próprio site. O ponto no mapa é o do prédio. Sem endereço seguro, a loja fica sem ponto.
+- Cada perfume tem foto, a pedido (a regra antiga era não baixar fotos): 8 do site da Star Company e 4 recortadas dos prints. Ficam em `src/perfumes/`. Nos outros produtos aparece a foto tirada ao anotar o preço.
 - No empate de preço, vale a loja com mais produtos da lista.

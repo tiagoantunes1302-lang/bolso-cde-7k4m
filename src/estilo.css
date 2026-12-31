@@ -327,3 +327,15 @@ button.painel { border-radius: var(--r); padding: 10px 14px; }
 .cheia .aviso { bottom: calc(var(--seguro-b) + 10px); }
 @media (min-width: 700px) { .app > main > .tela, .preparar { max-width: 640px; margin-inline: auto; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* foto do produto: fundo branco também no escuro, para as cores do frasco não mudarem */
+.retrato { flex: none; width: 76px; height: 76px; object-fit: contain; background: #fff; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--risco); }
+.retrato.minha { object-fit: cover; }
+.retrato.maior { width: 104px; height: 104px; display: block; }
+.cara .retrato { width: 60px; height: 60px; }
+.linha-simples .corpo > .etiqueta { align-self: flex-start; margin-top: 4px; }
+.linha-simples > svg { flex: none; color: var(--suave); }
+.com-retrato { display: flex; align-items: center; gap: 14px; }
+.com-retrato > :last-child { flex: 1; min-width: 0; }
+.retrato-botao { flex: none; }
+.foto.grande img { min-width: min(88vw, 480px); object-fit: contain; }

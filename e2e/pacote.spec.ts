@@ -15,12 +15,17 @@ test('perfumes dos prints: entram uma vez, sem mexer no que é meu, e abrem sem 
   await expect(linhas.first()).toContainText('Nissei')
   await expect(linhas.first()).toContainText('Anotado por mim')
   await expect(linhas.nth(1)).toContainText('Compras Paraguai')
+  const foto = page.getByRole('button', { name: /^Ver foto: French Avenue Aether/ })
+  await foto.click()
+  await page.getByRole('button', { name: 'Fechar foto' }).click()
   // apagado por mim não volta
   await page.getByRole('button', { name: 'Apagar produto' }).click()
   const p = await reabrirOffline(context, page, '')
   await mapaPronto(p)
   await aba(p, 'Produtos')
   await expect(p.locator('.aba .linha-simples')).toHaveCount(11)
+  // as fotos abrem sem internet, uma por perfume
+  await expect.poll(() => p.locator('.aba img.retrato').evaluateAll((l) => new Set((l as HTMLImageElement[]).filter((i) => i.complete && i.naturalWidth > 100).map((i) => i.src)).size)).toBe(11)
   await expect(p.locator('.abas .ponto')).toHaveCount(0)
 })
 

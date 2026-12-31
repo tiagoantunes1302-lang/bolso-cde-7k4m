@@ -9,6 +9,7 @@ import { Vazio } from '../ui/Fachada.tsx'
 import { Icone } from '../ui/Icone.tsx'
 import { Etiqueta, Topo } from '../ui/pecas.tsx'
 import { CampoValor } from '../ui/viagem.tsx'
+import { Retrato } from '../ui/Retrato.tsx'
 import { LinhaPreco } from './PaginaLoja.tsx'
 
 export function useMenor() {
@@ -54,8 +55,9 @@ export function TelaProdutos() {
             const n = new Set(ps.map((x) => x.lojaId)).size
             return (
               <li key={p.id}><button className="linha-simples" onClick={() => ir(`produto/${p.id}`)}>
-                <span className="corpo"><strong>{p.nome}</strong><span className="sub">{ps[0] ? <><span>{porId.get(ps[0].lojaId)?.nome ?? 'loja não identificada'}</span>{n > 1 && <span>menor de {n} lojas</span>}</> : 'Falta anotar o preço'}{ps[0] && p.brasil ? <Vantagem brasil={p.brasil} usd={emUsd(ps[0])} /> : null}{ps[0] && p.alvo && emUsd(ps[0]) <= emUsd(p.alvo) + 0.005 && <span className="selo aberta">Dentro do que quero pagar</span>}</span></span>
-                {ps[0] && <Etiqueta valor={ps[0].valor} moeda={ps[0].moeda} />}
+                <Retrato p={p} />
+                <span className="corpo"><strong>{p.nome}</strong><span className="sub">{ps[0] ? <><span>{porId.get(ps[0].lojaId)?.nome ?? 'loja não identificada'}</span>{n > 1 && <span>menor de {n} lojas</span>}</> : 'Falta anotar o preço'}{ps[0] && p.brasil ? <Vantagem brasil={p.brasil} usd={emUsd(ps[0])} /> : null}{ps[0] && p.alvo && emUsd(ps[0]) <= emUsd(p.alvo) + 0.005 && <span className="selo aberta">Dentro do que quero pagar</span>}</span>{ps[0] && <Etiqueta valor={ps[0].valor} moeda={ps[0].moeda} />}</span>
+                <Icone nome="avancar" tam={20} />
               </button></li>
             )
           })}
@@ -105,9 +107,9 @@ export function TelaProduto({ id }: { id: string }) {
     <div className="tela">
       <Topo titulo="Comparar" para="produtos" acao={<button className="so-icone" aria-label="Apagar produto" onClick={apagar}><Icone nome="apagar" /></button>} />
       <div className="rola">
-        <section className="painel">{nome === null
+        <section className="painel"><div className="com-retrato"><Retrato p={p} abre />{nome === null
           ? <button className="nome-produto" onClick={() => setNome(p.nome)} aria-label={`Mudar o nome: ${p.nome}`}><h2>{p.nome}</h2><Icone nome="editar" tam={20} /></button>
-          : <form className="linha-campo" onSubmit={(e) => { e.preventDefault(); void renomear() }}><input autoFocus value={nome} aria-label="Nome do produto" onChange={(e) => setNome(e.target.value)} /><button className="botao">Salvar</button></form>}
+          : <form className="linha-campo" onSubmit={(e) => { e.preventDefault(); void renomear() }}><input autoFocus value={nome} aria-label="Nome do produto" onChange={(e) => setNome(e.target.value)} /><button className="botao">Salvar</button></form>}</div>
         <div className="na-lista">
           <label className="marca"><input type="checkbox" checked={p.naLista} onChange={(e) => mudar({ naLista: e.target.checked })} /><span>Quero comprar</span></label>
           {p.naLista && <div className="passo"><button aria-label="Diminuir quantidade" disabled={p.qtd <= 1} onClick={() => mudar({ qtd: p.qtd - 1 })}><Icone nome="menos" /></button><output aria-label="Quantidade">{p.qtd}</output><button aria-label="Aumentar quantidade" onClick={() => mudar({ qtd: p.qtd + 1 })}><Icone nome="mais" /></button></div>}

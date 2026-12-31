@@ -10,6 +10,7 @@ import { imposto, lojaUnica, roteiro, tamanhoCaminho, textoLista } from '../lib/
 import { Placa, Vazio } from '../ui/Fachada.tsx'
 import { Icone } from '../ui/Icone.tsx'
 import { Estado, Etiqueta } from '../ui/pecas.tsx'
+import { Retrato } from '../ui/Retrato.tsx'
 import { useCompartilhar, useConta } from '../ui/viagem.tsx'
 
 /** Lojas com esse nome. Só nome igual ou que começa igual; o resto não é palpite que se faça. */
@@ -156,12 +157,12 @@ function ParteProdutos() {
             <li key={p.id} className={`item${p.comprado ? ' comprado' : ''}`}>
               <label className="caixa"><input type="checkbox" checked={p.comprado} aria-label={`Comprei ${p.nome}`} onChange={(e) => db.produtos.update(p.id, { comprado: e.target.checked })} /></label>
               <button className="linha-simples" onClick={() => ir(`produto/${p.id}`)}>
+                <Retrato p={p} />
                 <span className="corpo"><strong>{p.nome}</strong><span className="sub">
                   {p.qtd > 1 && <span className="forte">{p.qtd} unidades</span>}
                   {x ? <span>{porId.get(x.lojaId)?.nome ?? 'loja não identificada'}</span> : <span>Salvo, falta o preço</span>}
                   {n > 1 && !p.lojaId && <span>menor de {n} preços</span>}
-                </span></span>
-                {(p.comprado && p.pago) ? <Etiqueta valor={p.pago.valor} moeda={p.pago.moeda} /> : x && <Etiqueta valor={x.valor} moeda={x.moeda} />}
+                </span>{(p.comprado && p.pago) ? <Etiqueta valor={p.pago.valor} moeda={p.pago.moeda} /> : x && <Etiqueta valor={x.valor} moeda={x.moeda} />}</span>
               </button>
               <button className="so-icone" aria-label={`Tirar ${p.nome} da lista`} onClick={async () => { await db.produtos.update(p.id, { naLista: false }); avisar('Tirado da lista', () => db.produtos.update(p.id, { naLista: true })) }}><Icone nome="fechar" tam={20} /></button>
             </li>

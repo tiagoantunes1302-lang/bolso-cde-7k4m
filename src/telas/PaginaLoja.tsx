@@ -6,6 +6,7 @@ import { textoDistancia } from '../lib/geo.ts'
 import { agoraEm, NOMES_DIAS, textoDia } from '../lib/horario.ts'
 import { formatar } from '../lib/moeda.ts'
 import { PAREI, textoLoja } from '../lib/viagem.ts'
+import { Retrato } from '../ui/Retrato.tsx'
 import { Icone } from '../ui/Icone.tsx'
 import { dataCurta, Estado, Etiqueta, Foto, useApagarPreco } from '../ui/pecas.tsx'
 import { useCompartilhar } from '../ui/viagem.tsx'
@@ -41,7 +42,7 @@ export function AcoesLoja({ loja }: { loja: Loja }) {
   )
 }
 
-export function LinhaPreco({ p, titulo, sub, acao, melhor }: { melhor?: boolean; p: Preco; titulo: string; sub?: React.ReactNode; acao?: React.ReactNode }) {
+export function LinhaPreco({ p, titulo, sub, acao, melhor, imagem }: { melhor?: boolean; imagem?: React.ReactNode; p: Preco; titulo: string; sub?: React.ReactNode; acao?: React.ReactNode }) {
   const { emUsd, cotacao } = useDados()
   const apagar = useApagarPreco()
   const [aberto, setAberto] = useState(false)
@@ -51,7 +52,7 @@ export function LinhaPreco({ p, titulo, sub, acao, melhor }: { melhor?: boolean;
   return (
     <li className={`linha-preco${melhor ? ' melhor' : ''}`}>
       <button className="cara" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
-        <span className="corpo">{melhor && <span className="selo aberta">Mais barato</span>}<strong>{titulo}</strong>{p.variacao && <span className="sub">{p.variacao}</span>}{sub}<span className="sub">{p.origem ? 'Compras Paraguai,' : 'Anotado por mim'} {dataCurta(p.em)}</span>{Math.abs(mudou) >= 0.01 && <span className={`sub ${mudou < 0 ? 'aberta' : 'fechada'}`}>{mudou < 0 ? 'Baixou' : 'Subiu'} {formatar(Math.round(Math.abs(mudou) * 100) / 100, 'USD')}</span>}</span>
+        {imagem}<span className="corpo">{melhor && <span className="selo aberta">Mais barato</span>}<strong>{titulo}</strong>{p.variacao && <span className="sub">{p.variacao}</span>}{sub}<span className="sub">{p.origem ? 'Compras Paraguai,' : 'Anotado por mim'} {dataCurta(p.em)}</span>{Math.abs(mudou) >= 0.01 && <span className={`sub ${mudou < 0 ? 'aberta' : 'fechada'}`}>{mudou < 0 ? 'Baixou' : 'Subiu'} {formatar(Math.round(Math.abs(mudou) * 100) / 100, 'USD')}</span>}</span>
         <span className="lado"><Etiqueta valor={p.valor} moeda={p.moeda} /><small>{p.moeda === 'BRL' ? formatar(Math.round(usd * 100) / 100, 'USD') : formatar(usd * cotacao.brl, 'BRL')}</small></span>
       </button>
       {aberto && (
@@ -86,7 +87,7 @@ export function CorpoLoja({ loja }: { loja: Loja }) {
     const t = setTimeout(() => void mudarLoja(loja.id, { obs }), 400)
     return () => clearTimeout(t)
   }, [obs])
-  const nomes = new Map(produtos.map((p) => [p.id, p.nome]))
+  const nomes = new Map(produtos.map((p) => [p.id, p]))
   const ps = (precosDaLoja.get(loja.id) ?? []).toSorted((a, b) => b.em - a.em)
   const hoje = agoraEm(new Date()).dia
   const ano = loja.registro?.slice(0, 4)
@@ -98,7 +99,7 @@ export function CorpoLoja({ loja }: { loja: Loja }) {
       )}
       {loja.suspeita && <div className="recado"><p>O local informado fica fora de Ciudad del Este. Confira antes de ir.</p></div>}
       <h3>Preços</h3>
-      {ps.length ? <ul className="lista">{ps.map((p) => <LinhaPreco key={p.id} p={p} titulo={nomes.get(p.produtoId) ?? 'Produto'} />)}</ul>
+      {ps.length ? <ul className="lista">{ps.map((p) => <LinhaPreco key={p.id} p={p} titulo={nomes.get(p.produtoId)?.nome ?? 'Produto'} imagem={<Retrato p={nomes.get(p.produtoId)} />} />)}</ul>
         : <div className="painel convite"><p>Nenhum preço anotado aqui ainda.</p></div>}
       <label className="campo"><span>Observação</span>
         <textarea rows={2} value={obs} placeholder="Ex.: 2º andar, no fundo" onChange={(e) => setObs(e.target.value)} onBlur={() => { if (obs !== loja.obs) void mudarLoja(loja.id, { obs }) }} />
