@@ -3,13 +3,13 @@ import { readFileSync } from 'node:fs'
 import { LOJAS, PERFUMES } from '../src/lib/pacote.ts'
 import { lerHorarioOsm } from '../src/lib/horario.ts'
 
-it('pacote: 16 perfumes, sem preço repetido, em ordem, e toda loja existe', () => {
+it('pacote: 20 perfumes, sem preço repetido, em ordem, e toda loja existe', () => {
   const base = new Set((JSON.parse(readFileSync('public/dados/lojas.json', 'utf8')) as { lojas: { id: string }[] }).lojas.map((l) => l.id))
   const osm = [...readFileSync('src/lib/pacote.ts', 'utf8').matchAll(/(\w+): '(osm:[^']+)'/g)].map((m) => [m[1]!, m[2]!] as const)
   expect(osm).toHaveLength(9)
   for (const [, id] of osm) expect(base.has(id), id).toBe(true)
   const lojas = new Set([...Object.keys(LOJAS), ...osm.map(([k]) => k)])
-  expect(PERFUMES).toHaveLength(16)
+  expect(PERFUMES).toHaveLength(20)
   const usadas = new Set<string>()
   for (const p of PERFUMES) {
     const chaves = p.precos.map(([l, , , v]) => `${l}|${v ?? ''}`)

@@ -17,7 +17,7 @@ export interface Preco {
   id: string; produtoId: string; lojaId: string; valor: number; moeda: Moeda; variacao: string; obs: string
   fotoId: string | null; em: number; historico: { valor: number; moeda: Moeda; em: number }[]
   /** De onde veio, quando não fui eu que vi na loja. Some quando eu mudo o preço. */
-  origem?: 'compras-paraguai'
+  origem?: 'compras-paraguai' | 'site-da-loja'
 }
 export interface Foto { id: string; blob: Blob }
 /** O que eu mudei ou anotei numa loja. Fica separado da base e vale por cima dela. */

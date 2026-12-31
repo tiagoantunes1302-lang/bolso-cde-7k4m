@@ -90,7 +90,7 @@ export function Ajustes() {
 
         <h3>De onde vêm os dados</h3>
         <p className="fraco">Lojas e mapa: © colaboradores do OpenStreetMap, licença ODbL, baixados em {new Date(String(kv.get('geradoEm'))).toLocaleDateString('pt-BR')}. São feitos por voluntários: algumas lojas podem ter fechado ou mudado. Cada loja mostra a data do registro.</p>
-        <p className="fraco">Os preços marcados “Compras Paraguai” foram copiados dos prints de 30 e 31/12/2026. Preço e estoque mudam: confirme com a loja. As fotos desses perfumes são do site da Star Company e dos mesmos prints.</p>
+        <p className="fraco">Os preços marcados “Compras Paraguai” foram copiados dos prints de 30 e 31/12/2026. Preço e estoque mudam: confirme com a loja. As fotos são dos sites das lojas e das marcas e dos mesmos prints. “Inspirado em” vem de avaliações de quem usa e de lojas, não das marcas.</p>
         <p className="fraco">Preços, fotos e lista ficam só neste celular.</p>
       </div>
     </div>

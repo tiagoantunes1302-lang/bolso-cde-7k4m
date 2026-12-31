@@ -52,7 +52,7 @@ export function LinhaPreco({ p, titulo, sub, acao, melhor, imagem }: { melhor?: 
   return (
     <li className={`linha-preco${melhor ? ' melhor' : ''}`}>
       <button className="cara" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
-        {imagem}<span className="corpo">{melhor && <span className="selo aberta">Mais barato</span>}<strong>{titulo}</strong>{p.variacao && <span className="sub">{p.variacao}</span>}{sub}<span className="sub">{p.origem ? 'Compras Paraguai,' : 'Anotado por mim'} {dataCurta(p.em)}</span>{Math.abs(mudou) >= 0.01 && <span className={`sub ${mudou < 0 ? 'aberta' : 'fechada'}`}>{mudou < 0 ? 'Baixou' : 'Subiu'} {formatar(Math.round(Math.abs(mudou) * 100) / 100, 'USD')}</span>}</span>
+        {imagem}<span className="corpo">{melhor && <span className="selo aberta">Mais barato</span>}<strong>{titulo}</strong>{p.variacao && <span className="sub">{p.variacao}</span>}{sub}<span className="sub">{p.origem === 'compras-paraguai' ? 'Compras Paraguai,' : p.origem ? 'Site da loja,' : 'Anotado por mim'} {dataCurta(p.em)}</span>{Math.abs(mudou) >= 0.01 && <span className={`sub ${mudou < 0 ? 'aberta' : 'fechada'}`}>{mudou < 0 ? 'Baixou' : 'Subiu'} {formatar(Math.round(Math.abs(mudou) * 100) / 100, 'USD')}</span>}</span>
         <span className="lado"><Etiqueta valor={p.valor} moeda={p.moeda} /><small>{p.moeda === 'BRL' ? formatar(Math.round(usd * 100) / 100, 'USD') : formatar(usd * cotacao.brl, 'BRL')}</small></span>
       </button>
       {aberto && (

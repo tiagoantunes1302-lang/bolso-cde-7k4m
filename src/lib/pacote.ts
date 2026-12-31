@@ -9,6 +9,7 @@ export const LEVAS = [
   { id: 'perfumes-2026-12-31', em: Date.parse('2026-12-31T16:39:00-03:00'), dia: '31/12/2026' },
   { id: 'perfumes-2026-12-31-b', em: Date.parse('2026-12-31T16:49:00-03:00'), dia: '31/12/2026' },
   { id: 'perfumes-2026-12-31-c', em: Date.parse('2026-12-31T18:08:00-03:00'), dia: '31/12/2026' },
+  { id: 'perfumes-2026-12-31-d', em: Date.parse('2026-12-31T19:00:00-03:00'), dia: '31/12/2026' },
 ] as const
 
 interface Nova { nome: string; categoria?: Categoria; endereco?: string; lat?: number; lon?: number; whatsapp?: string; telefone?: string; horario?: string; obs?: string; fonte?: string }
@@ -42,7 +43,7 @@ export const LOJAS: Record<string, Nova> = {
   macedonia: { nome: 'Macedônia', categoria: 'outras', endereco: 'Avenida Monseñor Rodríguez 1018', telefone: '+595 61 510 060', whatsapp: '+595973252925', obs: 'Tem outras lojas no Shopping del Este e no Shopping Paris.', fonte: SITE },
   lg: { nome: 'LG Importados (Salto del Guairá)', endereco: 'Avenida Paraguay, Salto del Guairá', whatsapp: '+595983149717', obs: 'Atenção: fica em outra cidade, longe de Ciudad del Este.', fonte: SITE },
 }
-const OSM: Record<string, string> = {
+export const OSM: Record<string, string> = {
   nissei: 'osm:node/4539719073', cell: 'osm:node/4299261597', atacado: 'osm:node/12404860213', mega: 'osm:node/5609826322', newzone: 'osm:node/14099322984',
   atlantico: 'osm:node/14324426502', china: 'osm:way/1092722118', multipass: 'osm:way/500994386', madrid: 'osm:way/501016095',
 }
@@ -50,7 +51,7 @@ const OSM: Record<string, string> = {
 const SEM_NOME = 'O nome do produto estava cortado no print. Confira.'
 const noSite = (n: number, dia = '30/12') => `Mesmo preço no site da loja em ${dia}, com ${n} em estoque.`
 type Linha = [loja: string, usd: number, obs?: string, variacao?: string]
-export const PERFUMES: { id: string; nome: string; precos: Linha[]; leva?: number }[] = [
+export const PERFUMES: { id: string; nome: string; precos: Linha[]; leva?: number; site?: true }[] = [
   { id: 'amber-empire', nome: 'French Avenue Amber Empire 100 ml', precos: [['star', 29, noSite(1371)], ['genove', 35, '', 'Atacado'], ['elegancia', 36], ['genove', 37], ['lg', 38]] },
   { id: 'aether', nome: 'French Avenue Aether Extrait 100 ml', precos: [['star', 26, noSite(171)], ['mega', 26], ['intershop', 28.5], ['agatres', 29], ['ponto', 30], ['nissei', 30.75], ['elegancia', 32], ['madrid', 32.5], ['china', 39]] },
   { id: 'muharib', nome: 'Maison Asrar Muharib 100 ml', precos: [['atacado', 48], ['star', 48.5, noSite(133)], ['ponto', 49], ['nissei', 53]] },
@@ -67,7 +68,15 @@ export const PERFUMES: { id: string; nome: string; precos: Linha[]; leva?: numbe
   { id: 'vanilla-porn', nome: 'Bidaya Vanilla Porn 100 ml', leva: 2, precos: [['babilonia', 32, noSite(13, '31/12')]] },
   { id: 'mahd-extrait', nome: 'Arabiyat Prestige Mahd Al Dhahab Extrait 60 ml', leva: 3, precos: [['atacado', 40]] },
   { id: 'mahd-edp', nome: 'Arabiyat Prestige Mahd Al Dhahab EDP 100 ml', leva: 3, precos: [['star', 41.4, `${noSite(1, '31/12')} Pode acabar.`], ['atacado', 41.5], ['genove', 42, '', 'Atacado'], ['genove', 45]] },
+  { id: 'belgravia', nome: 'Maison Asrar Belgravia Royal Collection 100 ml', leva: 4, precos: [['star', 61.9, noSite(416)], ['mega', 62], ['genz', 62], ['ponto', 63], ['nissei', 68]] },
+  { id: 'kingdom', nome: 'Lattafa The Kingdom masculino 100 ml', leva: 4, precos: [['star', 20.3, 'É o da caixa branca. O da caixa bege é o feminino. Tinha 581 em estoque em 31/12.'], ['alborada', 22], ['atlantico', 23], ['madrid', 23.5], ['ponto', 25]] },
+  { id: 'turathi-blue', nome: 'Afnan Turathi Blue 90 ml', leva: 4, precos: [['elegancia', 32], ['prime', 35.5], ['asm', 37], ['go', 39]] },
+  { id: 'faris', nome: 'Maison Asrar Faris Al Arab 100 ml', leva: 4, site: true, precos: [['prime', 39.89, 'Preço em dólar. Em guarani, com imposto, sai mais caro.'], ['star', 43, 'Tinha 12 em estoque em 31/12.'], ['atacado', 43]] },
 ]
+
+const POR_NOME = new Map(PERFUMES.map((x) => [normalizar(x.nome), x.id]))
+/** Qual perfume da lista pronta é este produto, mesmo que a pessoa tenha mudado o nome ou cadastrado por conta própria. */
+export const idPerfume = (p: Produto): string | undefined => (p.id.startsWith('cp:') ? p.id.slice(3) : POR_NOME.get(normalizar(p.nome)))
 
 /** Devolve quantos preços entraram; null se não havia leva nova. */
 export async function aplicarPacote(): Promise<{ produtos: number; precos: number } | null> {
@@ -101,7 +110,7 @@ export async function aplicarPacote(): Promise<{ produtos: number; precos: numbe
         await db.produtos.put(p)
         const tem = await db.precos.where('produtoId').equals(p.id).toArray()
         const entram: Preco[] = x.precos.map(([loja, valor, obs = '', variacao = '']) => ({
-          id: `cp:${x.id}:${loja}${variacao && ':atacado'}`, produtoId: p.id, lojaId: idLoja.get(loja)!, valor, moeda: 'USD' as const, variacao, obs, fotoId: null, em: leva.em, historico: [], origem: 'compras-paraguai' as const,
+          id: `cp:${x.id}:${loja}${variacao && ':atacado'}`, produtoId: p.id, lojaId: idLoja.get(loja)!, valor, moeda: 'USD' as const, variacao, obs, fotoId: null, em: leva.em, historico: [], origem: x.site ? 'site-da-loja' as const : 'compras-paraguai' as const,
         })).filter((a) => !tem.some((b) => b.lojaId === a.lojaId && normalizar(b.variacao) === normalizar(a.variacao)))
         await db.precos.bulkPut(entram)
         total.precos += entram.length

@@ -38,3 +38,9 @@
 - Print de 31/12: Aurora Scents Atmosphere, 3 preços. Cada print novo vira uma leva em `LEVAS`, que entra também em quem já recebeu as anteriores.
 - Print de 31/12 às 16:49: Bidaya Vanilla Porn, 1 preço, na leva seguinte.
 - Prints de 31/12 às 18:08: Mahd Al Dhahab EDP 100 ml (4 preços) e Extrait 60 ml (1 preço), como produtos separados.
+- Faris Al Arab: preços lidos nos sites da Prime, da Star e da Atacado Connect em 31/12 (`origem: 'site-da-loja'`).
+
+## Inspirado em (31/12/2026)
+
+- `src/lib/inspiracao.ts` liga cada perfume ao original, com o grau de certeza: "Inspirado em", "Talvez inspirado em" (pouca evidência) e "Lembra" (não é cópia conhecida). Vem de avaliações e lojas, não das marcas.
+- O original aparece ao lado dos inspirados nele, na página do perfume e em Produtos, "Inspirados em". O app aponta a loja onde dá para sentir pelo menos dois juntos.

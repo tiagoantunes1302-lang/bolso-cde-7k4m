@@ -339,3 +339,24 @@ button.painel { border-radius: var(--r); padding: 10px 14px; }
 .com-retrato > :last-child { flex: 1; min-width: 0; }
 .retrato-botao { flex: none; }
 .foto.grande img { min-width: min(88vw, 480px); object-fit: contain; }
+
+/* o original ao lado dos inspirados nele */
+.retrato.mini { width: 30px; height: 30px; border-radius: 6px; }
+.de-quem { flex-wrap: nowrap; gap: 8px; }
+.de-quem b { font-weight: 700; color: var(--tinta); }
+.grupo { margin: 12px 0; }
+.grupo h3 { margin: 0 0 12px; }
+.grupo > p { margin-top: 12px; }
+.explica { margin: 0 2px 4px; }
+.pares { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+.par { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; text-align: left; opacity: 1; color: inherit; }
+.par img, .par .retrato { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--risco); margin-bottom: 4px; }
+.par.original img { outline: 3px solid var(--azul); outline-offset: -3px; }
+.par > small { font-size: 14px; font-weight: 700; color: var(--suave); }
+.par.original > small { color: var(--azul); }
+.par > strong { font-size: 17px; line-height: 1.25; }
+.par .etiqueta { margin-top: 4px; }
+.par:disabled { opacity: 1; }
+.juntos { margin-top: 12px; border-top: 1px solid var(--risco); }
+.juntos + .juntos { margin-top: 0; }
+.juntos > svg:first-child { color: var(--azul); }

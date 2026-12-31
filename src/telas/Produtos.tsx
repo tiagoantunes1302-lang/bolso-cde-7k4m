@@ -6,10 +6,12 @@ import { doisTotais, formatar } from '../lib/moeda.ts'
 import { normalizar, pontuar } from '../lib/texto.ts'
 import { economia } from '../lib/viagem.ts'
 import { Vazio } from '../ui/Fachada.tsx'
+import { originalDe } from '../lib/inspiracao.ts'
 import { Icone } from '../ui/Icone.tsx'
 import { Etiqueta, Topo } from '../ui/pecas.tsx'
 import { CampoValor } from '../ui/viagem.tsx'
 import { Retrato } from '../ui/Retrato.tsx'
+import { DeQuem, Grupo, Inspiracoes } from '../ui/Inspiracao.tsx'
 import { LinhaPreco } from './PaginaLoja.tsx'
 
 export function useMenor() {
@@ -32,6 +34,7 @@ export function TelaProdutos() {
   const menor = useMenor()
   const [q, setQ] = useState('')
   const ordem = (kv.get('ordemProdutos') as Ordem | undefined) ?? 'nome'
+  const grupos = kv.get('verProdutos') === 'inspiracao' && !q.trim()
   const lista = useMemo(() => {
     const c = produtos.map((p) => [q.trim() ? pontuar(q, p.nome) : 1, p] as const).filter(([n]) => n > 0)
     const val = new Map(ordem === 'nome' ? [] : produtos.map((p) => {
@@ -48,6 +51,11 @@ export function TelaProdutos() {
         {produtos.length > 0 && <div className="busca solta"><Icone nome="buscar" /><input type="search" value={q} placeholder="Buscar produto" aria-label="Buscar produto" onChange={(e) => setQ(e.target.value)} /></div>}
       </header>
       <div className="rola">
+        {produtos.some((p) => originalDe(p)) && !q.trim() && <div className="partes" role="tablist">
+          <button role="tab" aria-selected={!grupos} onClick={() => gravarKv('verProdutos', 'todos')}>Todos</button>
+          <button role="tab" aria-selected={grupos} onClick={() => gravarKv('verProdutos', 'inspiracao')}>Inspirados em</button>
+        </div>}
+        {grupos ? <Inspiracoes /> : <>
         {produtos.length > 1 && <label className="ordenar"><span>Ordem</span><select value={ordem} onChange={(e) => gravarKv('ordemProdutos', e.target.value)}>{Object.entries(ORDENS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
         <ul className="lista">
           {lista.map((p) => {
@@ -56,7 +64,7 @@ export function TelaProdutos() {
             return (
               <li key={p.id}><button className="linha-simples" onClick={() => ir(`produto/${p.id}`)}>
                 <Retrato p={p} />
-                <span className="corpo"><strong>{p.nome}</strong><span className="sub">{ps[0] ? <><span>{porId.get(ps[0].lojaId)?.nome ?? 'loja não identificada'}</span>{n > 1 && <span>menor de {n} lojas</span>}</> : 'Falta anotar o preço'}{ps[0] && p.brasil ? <Vantagem brasil={p.brasil} usd={emUsd(ps[0])} /> : null}{ps[0] && p.alvo && emUsd(ps[0]) <= emUsd(p.alvo) + 0.005 && <span className="selo aberta">Dentro do que quero pagar</span>}</span>{ps[0] && <Etiqueta valor={ps[0].valor} moeda={ps[0].moeda} />}</span>
+                <span className="corpo"><strong>{p.nome}</strong><DeQuem p={p} /><span className="sub">{ps[0] ? <><span>{porId.get(ps[0].lojaId)?.nome ?? 'loja não identificada'}</span>{n > 1 && <span>menor de {n} lojas</span>}</> : 'Falta anotar o preço'}{ps[0] && p.brasil ? <Vantagem brasil={p.brasil} usd={emUsd(ps[0])} /> : null}{ps[0] && p.alvo && emUsd(ps[0]) <= emUsd(p.alvo) + 0.005 && <span className="selo aberta">Dentro do que quero pagar</span>}</span>{ps[0] && <Etiqueta valor={ps[0].valor} moeda={ps[0].moeda} />}</span>
                 <Icone nome="avancar" tam={20} />
               </button></li>
             )
@@ -64,6 +72,7 @@ export function TelaProdutos() {
         </ul>
         {!produtos.length && <Vazio cats={['perfumaria', 'eletronicos', 'bebidas']} titulo="Nenhum preço anotado ainda"><p>Viu um preço na vitrine? Anote aqui. Quando anotar o mesmo produto em outra loja, o app mostra onde está mais barato.</p><button className="botao" onClick={() => ir('anotar')}><Icone nome="etiqueta" tam={20} />Anotar o primeiro preço</button></Vazio>}
         {produtos.length > 0 && !lista.length && <p className="vazio">Nenhum produto com “{q}”.</p>}
+        </>}
       </div>
     </div>
   )
@@ -115,6 +124,7 @@ export function TelaProduto({ id }: { id: string }) {
           {p.naLista && <div className="passo"><button aria-label="Diminuir quantidade" disabled={p.qtd <= 1} onClick={() => mudar({ qtd: p.qtd - 1 })}><Icone nome="menos" /></button><output aria-label="Quantidade">{p.qtd}</output><button aria-label="Aumentar quantidade" onClick={() => mudar({ qtd: p.qtd + 1 })}><Icone nome="mais" /></button></div>}
         </div>
         </section>
+        <Grupo atual={p} />
         <section className="painel vale">
           <div className="duas">
             <CampoValor rotulo="Preço no Brasil" moedas={['BRL']} valor={p.brasil ? { valor: p.brasil, moeda: 'BRL' } : null} aoSalvar={(v) => mudar({ brasil: v?.valor ?? null })} />
