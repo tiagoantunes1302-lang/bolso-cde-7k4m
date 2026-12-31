@@ -8,6 +8,7 @@ export const LEVAS = [
   { id: 'perfumes-2026-12-30', em: Date.parse('2026-12-30T21:30:00-03:00'), dia: '30/12/2026' },
   { id: 'perfumes-2026-12-31', em: Date.parse('2026-12-31T16:39:00-03:00'), dia: '31/12/2026' },
   { id: 'perfumes-2026-12-31-b', em: Date.parse('2026-12-31T16:49:00-03:00'), dia: '31/12/2026' },
+  { id: 'perfumes-2026-12-31-c', em: Date.parse('2026-12-31T18:08:00-03:00'), dia: '31/12/2026' },
 ] as const
 
 interface Nova { nome: string; categoria?: Categoria; endereco?: string; lat?: number; lon?: number; whatsapp?: string; telefone?: string; horario?: string; obs?: string; fonte?: string }
@@ -64,6 +65,8 @@ export const PERFUMES: { id: string; nome: string; precos: Linha[]; leva?: numbe
   { id: 'khadlaj-island', nome: 'Khadlaj Island Extrait 100 ml', precos: [['genove', 32]] },
   { id: 'atmosphere', nome: 'Aurora Scents Atmosphere 100 ml', leva: 1, precos: [['star', 34, noSite(11, '31/12')], ['macedonia', 34], ['alborada', 35]] },
   { id: 'vanilla-porn', nome: 'Bidaya Vanilla Porn 100 ml', leva: 2, precos: [['babilonia', 32, noSite(13, '31/12')]] },
+  { id: 'mahd-extrait', nome: 'Arabiyat Prestige Mahd Al Dhahab Extrait 60 ml', leva: 3, precos: [['atacado', 40]] },
+  { id: 'mahd-edp', nome: 'Arabiyat Prestige Mahd Al Dhahab EDP 100 ml', leva: 3, precos: [['star', 41.4, `${noSite(1, '31/12')} Pode acabar.`], ['atacado', 41.5], ['genove', 42, '', 'Atacado'], ['genove', 45]] },
 ]
 
 /** Devolve quantos preços entraram; null se não havia leva nova. */

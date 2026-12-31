@@ -37,3 +37,4 @@
 - No empate de preço, vale a loja com mais produtos da lista.
 - Print de 31/12: Aurora Scents Atmosphere, 3 preços. Cada print novo vira uma leva em `LEVAS`, que entra também em quem já recebeu as anteriores.
 - Print de 31/12 às 16:49: Bidaya Vanilla Porn, 1 preço, na leva seguinte.
+- Prints de 31/12 às 18:08: Mahd Al Dhahab EDP 100 ml (4 preços) e Extrait 60 ml (1 preço), como produtos separados.
