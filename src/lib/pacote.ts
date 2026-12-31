@@ -7,6 +7,7 @@ import { normalizar } from './texto.ts'
 export const LEVAS = [
   { id: 'perfumes-2026-12-30', em: Date.parse('2026-12-30T21:30:00-03:00'), dia: '30/12/2026' },
   { id: 'perfumes-2026-12-31', em: Date.parse('2026-12-31T16:39:00-03:00'), dia: '31/12/2026' },
+  { id: 'perfumes-2026-12-31-b', em: Date.parse('2026-12-31T16:49:00-03:00'), dia: '31/12/2026' },
 ] as const
 
 interface Nova { nome: string; categoria?: Categoria; endereco?: string; lat?: number; lon?: number; whatsapp?: string; telefone?: string; horario?: string; obs?: string; fonte?: string }
@@ -48,7 +49,7 @@ const OSM: Record<string, string> = {
 const SEM_NOME = 'O nome do produto estava cortado no print. Confira.'
 const noSite = (n: number, dia = '30/12') => `Mesmo preço no site da loja em ${dia}, com ${n} em estoque.`
 type Linha = [loja: string, usd: number, obs?: string, variacao?: string]
-export const PERFUMES: { id: string; nome: string; precos: Linha[]; leva?: 1 }[] = [
+export const PERFUMES: { id: string; nome: string; precos: Linha[]; leva?: number }[] = [
   { id: 'amber-empire', nome: 'French Avenue Amber Empire 100 ml', precos: [['star', 29, noSite(1371)], ['genove', 35, '', 'Atacado'], ['elegancia', 36], ['genove', 37], ['lg', 38]] },
   { id: 'aether', nome: 'French Avenue Aether Extrait 100 ml', precos: [['star', 26, noSite(171)], ['mega', 26], ['intershop', 28.5], ['agatres', 29], ['ponto', 30], ['nissei', 30.75], ['elegancia', 32], ['madrid', 32.5], ['china', 39]] },
   { id: 'muharib', nome: 'Maison Asrar Muharib 100 ml', precos: [['atacado', 48], ['star', 48.5, noSite(133)], ['ponto', 49], ['nissei', 53]] },
@@ -62,6 +63,7 @@ export const PERFUMES: { id: string; nome: string; precos: Linha[]; leva?: 1 }[]
   { id: 'black-obsidian', nome: 'Aurora Scents Black Obsidian 100 ml', precos: [['epic', 46], ['atlantico', 50], ['lg', 57.58], ['genove', 60, '', 'Atacado'], ['genove', 65]] },
   { id: 'khadlaj-island', nome: 'Khadlaj Island Extrait 100 ml', precos: [['genove', 32]] },
   { id: 'atmosphere', nome: 'Aurora Scents Atmosphere 100 ml', leva: 1, precos: [['star', 34, noSite(11, '31/12')], ['macedonia', 34], ['alborada', 35]] },
+  { id: 'vanilla-porn', nome: 'Bidaya Vanilla Porn 100 ml', leva: 2, precos: [['babilonia', 32, noSite(13, '31/12')]] },
 ]
 
 /** Devolve quantos preços entraram; null se não havia leva nova. */

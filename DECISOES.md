@@ -36,3 +36,4 @@
 - Cada perfume tem foto, a pedido (a regra antiga era não baixar fotos): 8 do site da Star Company e 4 recortadas dos prints. Ficam em `src/perfumes/`. Nos outros produtos aparece a foto tirada ao anotar o preço.
 - No empate de preço, vale a loja com mais produtos da lista.
 - Print de 31/12: Aurora Scents Atmosphere, 3 preços. Cada print novo vira uma leva em `LEVAS`, que entra também em quem já recebeu as anteriores.
+- Print de 31/12 às 16:49: Bidaya Vanilla Porn, 1 preço, na leva seguinte.
