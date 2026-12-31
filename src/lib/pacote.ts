@@ -10,6 +10,7 @@ export const LEVAS = [
   { id: 'perfumes-2026-12-31-b', em: Date.parse('2026-12-31T16:49:00-03:00'), dia: '31/12/2026' },
   { id: 'perfumes-2026-12-31-c', em: Date.parse('2026-12-31T18:08:00-03:00'), dia: '31/12/2026' },
   { id: 'perfumes-2026-12-31-d', em: Date.parse('2026-12-31T19:00:00-03:00'), dia: '31/12/2026' },
+  { id: 'perfumes-2026-12-31-e', em: Date.parse('2026-12-31T19:20:00-03:00'), dia: '31/12/2026' },
 ] as const
 
 interface Nova { nome: string; categoria?: Categoria; endereco?: string; lat?: number; lon?: number; whatsapp?: string; telefone?: string; horario?: string; obs?: string; fonte?: string }
@@ -71,6 +72,8 @@ export const PERFUMES: { id: string; nome: string; precos: Linha[]; leva?: numbe
   { id: 'belgravia', nome: 'Maison Asrar Belgravia Royal Collection 100 ml', leva: 4, precos: [['star', 61.9, noSite(416)], ['mega', 62], ['genz', 62], ['ponto', 63], ['nissei', 68]] },
   { id: 'kingdom', nome: 'Lattafa The Kingdom masculino 100 ml', leva: 4, precos: [['star', 20.3, 'É o da caixa branca. O da caixa bege é o feminino. Tinha 581 em estoque em 31/12.'], ['alborada', 22], ['atlantico', 23], ['madrid', 23.5], ['ponto', 25]] },
   { id: 'turathi-blue', nome: 'Afnan Turathi Blue 90 ml', leva: 4, precos: [['elegancia', 32], ['prime', 35.5], ['asm', 37], ['go', 39]] },
+  { id: 'terra', nome: 'Rayhaan Terra 100 ml', leva: 5, precos: [['mega', 19], ['megaeletro', 19], ['epic', 20], ['china', 23.5], ['lg', 30]] },
+  { id: 'cdn-elite', nome: 'Armaf Club de Nuit Élite 105 ml', leva: 5, precos: [['star', 30.7, noSite(2976)], ['genz', 31.5], ['ponto', 32], ['cell', 45]] },
   { id: 'faris', nome: 'Maison Asrar Faris Al Arab 100 ml', leva: 4, site: true, precos: [['prime', 39.89, 'Preço em dólar. Em guarani, com imposto, sai mais caro.'], ['star', 43, 'Tinha 12 em estoque em 31/12.'], ['atacado', 43]] },
 ]
 
