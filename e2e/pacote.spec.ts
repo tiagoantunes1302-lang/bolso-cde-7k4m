@@ -54,6 +54,15 @@ test('perfumes dos prints em celular novo: Star Company no mapa, com horário e 
   // só as lojas com o menor preço de cada perfume, a que tem mais primeiro
   await page.getByPlaceholder('Loja, categoria ou produto').fill('')
   await page.getByRole('button', { name: 'Mais barato' }).click()
+  // cada perfume com a loja onde ir
+  await expect(page.getByRole('heading', { name: 'Onde comprar mais barato' })).toBeVisible()
+  await expect(page.locator('.onde-ir > li')).toHaveCount(22)
+  const rayhaan = page.locator('.onde-ir > li', { hasText: 'Rayhaan Elixir' })
+  await expect(rayhaan).toContainText('Star Company')
+  await expect(rayhaan).toContainText('loja 2017')
+  await expect(rayhaan).toContainText('16,80')
+  await expect(page.locator('.onde-ir > li', { hasText: 'Supremacy' }).locator('.empate')).toContainText('Total Shop')
+  await page.getByRole('tab', { name: 'Por loja' }).click()
   await expect(page.getByRole('heading', { name: /lojas com o menor preço/ })).toBeVisible()
   const primeira = page.locator('.linha-loja').first()
   await expect(primeira).toContainText('Star Company')

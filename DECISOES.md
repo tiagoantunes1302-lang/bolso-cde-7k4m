@@ -49,3 +49,4 @@
 - Filtro “Mais barato”: só as lojas com o menor preço de cada produto que falta comprar. No empate, valem todas.
 - Produtos tem filtro por loja, com Star Company e Amadeus na frente. O preço mostrado é o da loja escolhida, com aviso se há mais barato em outra.
 - Amadeus: entra sem preços, porque o site bloqueia leitura automática. O Rayhaan Elixir aparece como “tem no site, falta ver o preço”.
+- “Mais barato” abre por produto: cada um com a loja mais barata, endereço e preço. No empate, vem primeiro a loja que resolve mais produtos. “Por loja” mostra o contrário.

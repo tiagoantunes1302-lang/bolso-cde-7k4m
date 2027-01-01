@@ -372,3 +372,5 @@ button.painel { border-radius: var(--r); padding: 10px 14px; }
 .filtros.por-loja small { font-size: 14px; font-weight: 700; color: var(--suave); }
 .filtros.por-loja [aria-pressed=true] small { color: inherit; }
 .so-tem { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 6px; min-height: 48px; }
+.empate { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: -6px 0 6px; font-size: 15px; color: var(--suave); }
+.empate button { min-height: 48px; }

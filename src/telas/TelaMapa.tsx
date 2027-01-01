@@ -2,12 +2,13 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { ir, irLoja, porDistancia, useDados, useOnline, voltar, type Rota } from '../estado.tsx'
 import { CATEGORIAS, type Categoria } from '../lib/categorias.ts'
 import { maisBaratos } from '../lib/barato.ts'
-import { mudarLoja, type Loja } from '../lib/db.ts'
+import { gravarKv, mudarLoja, type Loja } from '../lib/db.ts'
 import { distanciaM, nomeDirecao, rumo, textoDistancia } from '../lib/geo.ts'
 import { situacao } from '../lib/horario.ts'
 import { pontuar } from '../lib/texto.ts'
 import Mapa, { type Comandos } from '../mapa/Mapa.tsx'
 import { COR, CURTO } from '../ui/cores.ts'
+import { Retrato } from '../ui/Retrato.tsx'
 import { fotoPronta } from '../ui/retratos.ts'
 import { Toldo } from '../ui/Fachada.tsx'
 import { Icone, IconeCategoria } from '../ui/Icone.tsx'
@@ -93,6 +94,9 @@ export function TelaMapa({ rota, visivel }: { rota: Rota; visivel: boolean }) {
     return () => clearTimeout(t)
   }, [q, barato, r.nome])
 
+  // cada produto com a loja mais barata; no empate, na frente a loja que resolve mais produtos
+  const porProduto = barato && r.nome === 'mapa' && kv.get('verBarato') !== 'loja'
+  const ondeIr = !porProduto ? [] : produtos.map((p) => ({ p, ls: ordenadas.filter((l) => achados.porque.get(l.id)?.includes(p.id)) })).filter((x) => x.ls.length).toSorted((a, b) => a.p.nome.localeCompare(b.p.nome))
   const menorDe = (l: Loja) => Math.min(...(precosDaLoja.get(l.id) ?? []).map(emUsd))
   const doPonto = r.nome === 'ponto' ? porDistancia(r.id.split('|').flatMap((i) => porId.get(i) ?? []), referencia).toSorted((a, b) => (menorDe(a) === menorDe(b) ? 0 : menorDe(a) - menorDe(b))) : null
   const filtrado = Boolean(q || abertas || passar || meus || barato || cat || fav || vistas)
@@ -175,12 +179,27 @@ export function TelaMapa({ rota, visivel }: { rota: Rota; visivel: boolean }) {
           <Folha toldo={loja ? <Toldo cat={loja.categoria} n={15} /> : undefined} chave={r.id} nivel={nivel} setNivel={setNivel} alturas={alturas} rotulo={loja ? loja.nome : 'Lojas'} cabeca={
             loja ? <div className="com-fechar"><CabecaLoja loja={loja} /><button className="so-icone favoritar" aria-pressed={loja.favorita} aria-label="Favorita" onClick={() => mudarLoja(loja.id, { favorita: !loja.favorita })}><Icone nome="estrela" /></button><button className="so-icone" aria-label="Fechar loja" onClick={() => voltar()}><Icone nome="fechar" /></button></div>
             : doPonto ? <div className="com-fechar"><div className="cabeca-loja"><h2>{doPonto.length} lojas neste ponto</h2></div><button className="so-icone" aria-label="Fechar lista" onClick={() => voltar()}><Icone nome="fechar" /></button></div>
-            : <div className="cabeca-loja"><h2>{filtrado ? `${ordenadas.length} ${ordenadas.length === 1 ? 'loja' : 'lojas'}${barato ? ' com o menor preço' : ''}` : porPerto ? 'Mais perto de você' : 'Perto do centro do mapa'}</h2></div>
+            : <div className="cabeca-loja"><h2>{porProduto && ondeIr.length ? 'Onde comprar mais barato' : filtrado ? `${ordenadas.length} ${ordenadas.length === 1 ? 'loja' : 'lojas'}${barato ? ' com o menor preço' : ''}` : porPerto ? 'Mais perto de você' : 'Perto do centro do mapa'}</h2></div>
           }>
             {loja ? <CorpoLoja loja={loja} /> : (
               <>
-                <ul className="lista">{(doPonto ?? ordenadas).slice(0, doPonto ? undefined : quantas).map(linha)}</ul>
-                {!doPonto && ordenadas.length > quantas && <button className="botao leve largo" onClick={() => setQuantas(quantas + 50)}>Mostrar mais lojas</button>}
+                {barato && !doPonto && ordenadas.length > 0 && <div className="partes" role="tablist">
+                  <button role="tab" aria-selected={porProduto} onClick={() => gravarKv('verBarato', 'produto')}>Por produto</button>
+                  <button role="tab" aria-selected={!porProduto} onClick={() => gravarKv('verBarato', 'loja')}>Por loja</button>
+                </div>}
+                {porProduto ? <ul className="lista onde-ir">{ondeIr.map(({ p, ls }) => {
+                  const l = ls[0]!
+                  const preco = (precosDoProduto.get(p.id) ?? []).filter((x) => x.lojaId === l.id).toSorted((a, b) => emUsd(a) - emUsd(b))[0]!
+                  return <li key={p.id}>
+                    <button className="linha-simples" onClick={() => irLoja(l.id)}>
+                      <Retrato p={p} />
+                      <span className="corpo"><span>{p.nome}</span><strong>{l.nome}</strong><span className="sub">{l.endereco ?? (l.lat === null ? 'Endereço não informado' : 'Toque para ver no mapa')}</span><Etiqueta valor={preco.valor} moeda={preco.moeda} /></span>
+                      <Icone nome="avancar" tam={20} />
+                    </button>
+                    {ls.length > 1 && <p className="empate">Mesmo preço: {ls.slice(1).map((o) => <button key={o.id} className="texto" onClick={() => irLoja(o.id)}>{o.nome}</button>)}</p>}
+                  </li>
+                })}</ul> : <ul className="lista">{(doPonto ?? ordenadas).slice(0, doPonto ? undefined : quantas).map(linha)}</ul>}
+                {!doPonto && !porProduto && ordenadas.length > quantas && <button className="botao leve largo" onClick={() => setQuantas(quantas + 50)}>Mostrar mais lojas</button>}
                 {!doPonto && !ordenadas.length && <div className="vazio"><p>{q ? `Não achei “${q}” nas lojas nem nos seus produtos.` : barato && !baratos.size ? 'Anote o preço de um produto para ver onde ele é mais barato.' : fav ? 'Nenhuma favorita aqui. Abra uma loja e toque na estrela.' : 'Nenhuma loja com esses filtros.'}</p></div>}
                 {!doPonto && <button className="botao leve largo" onClick={() => ir('editar/nova')}><Icone nome="mais" tam={20} />Cadastrar loja que falta</button>}
               </>
